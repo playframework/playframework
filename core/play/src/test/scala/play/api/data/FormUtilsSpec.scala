@@ -5,7 +5,10 @@
 package play.api.data
 
 import org.specs2.mutable.Specification
+import play.api.libs.json.JsArray
 import play.api.libs.json.JsNull
+import play.api.libs.json.JsNumber
+import play.api.libs.json.JsValue
 import play.api.libs.json.Json
 
 class FormUtilsSpec extends Specification {
@@ -56,14 +59,14 @@ class FormUtilsSpec extends Specification {
     }
 
     "not stack overflow when converting heavily nested arrays" in {
+      // Build the value directly: since Jackson 2.15 the parser rejects documents nested deeper than 1000 levels,
+      // but FormUtils.fromJson must still handle deeply nested JsValues without a stack overflow
+      val nested = (1 to 10000).foldLeft[JsValue](JsNumber(1))((acc, _) => JsArray(Seq(acc)))
       try {
-        System.setProperty("play.json.parser.maxNestingDepth", "10001")
-        FormUtils.fromJson(Json.parse("{\"arr\":" + ("[" * 10000) + "1" + ("]" * 10000) + "}"), 1000000, 30000)
+        FormUtils.fromJson(Json.obj("arr" -> nested), 1000000, 30000)
       } catch {
         case e: StackOverflowError =>
           ko("StackOverflowError thrown")
-      } finally {
-        System.clearProperty("play.json.parser.maxNestingDepth")
       }
       ok
     }

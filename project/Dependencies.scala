@@ -10,21 +10,8 @@ import Keys._
 
 object Dependencies {
 
-  /**
-   * Temporary workarounds while using akka-http 10.2.x which does not provide Scala 3 artifacts.
-   */
-  private implicit class AkkaHttpScala3Workarounds(module: ModuleID) {
-    private def sysPropsCheck(m: => ModuleID)           = if (sys.props.getOrElse("scala3Tests", "") == "true") m else module
-    def forScala3TestsUse2_13()                         = sysPropsCheck(module.cross(CrossVersion.for3Use2_13))
-    def forScala3TestsExcludeScalaParserCombinators_3() = sysPropsCheck(
-      module.exclude("org.scala-lang.modules", "scala-parser-combinators_3")
-    )
-    def forScala3TestsExcludeSslConfigCore_213() = sysPropsCheck(module.exclude("com.typesafe", "ssl-config-core_2.13"))
-    def forScala3TestsExcludeAkkaOrganization()  = sysPropsCheck(module.excludeAll(ExclusionRule("com.typesafe.akka")))
-  }
-
-  val akkaVersion: String = sys.props.getOrElse("akka.version", "2.6.21")
-  val akkaHttpVersion     = sys.props.getOrElse("akka.http.version", "10.2.10")
+  val akkaVersion: String = sys.props.getOrElse("akka.version", "2.11.0")
+  val akkaHttpVersion     = sys.props.getOrElse("akka.http.version", "10.8.0")
 
   val sslConfigCoreVersion = "0.6.1"
   val sslConfig            = "com.typesafe" %% "ssl-config-core" % sslConfigCoreVersion
@@ -57,23 +44,24 @@ object Dependencies {
     "org.scalacheck" %% "scalacheck"        % "1.17.0"      % Test
   )
 
-  val jacksonVersion  = "2.14.3"
-  val jacksonDatabind = Seq("com.fasterxml.jackson.core" % "jackson-databind" % jacksonVersion)
-  val jacksons        = Seq(
+  val jacksonVersion = "2.21.8"
+  // Since Jackson 2.20, jackson-annotations is versioned without the patch number
+  val jacksonAnnotationsVersion = "2.21"
+  val jacksonDatabind           = Seq("com.fasterxml.jackson.core" % "jackson-databind" % jacksonVersion)
+  val jacksons                  = Seq(
     "com.fasterxml.jackson.core"     % "jackson-core",
-    "com.fasterxml.jackson.core"     % "jackson-annotations",
     "com.fasterxml.jackson.datatype" % "jackson-datatype-jdk8",
     "com.fasterxml.jackson.datatype" % "jackson-datatype-jsr310"
-  ).map(_ % jacksonVersion) ++ jacksonDatabind
+  ).map(_ % jacksonVersion) ++
+    Seq("com.fasterxml.jackson.core" % "jackson-annotations" % jacksonAnnotationsVersion) ++
+    jacksonDatabind
   // Overrides additional jackson deps pulled in by akka-serialization-jackson
-  // https://github.com/akka/akka/blob/v2.6.21/project/Dependencies.scala#L145-L153
-  // https://github.com/akka/akka/blob/v2.6.21/build.sbt#L258
-  // Can be removed as soon as akka upgrades to same jackson version like Play uses
+  // Keep in sync with the Jackson version used by Akka (2.11.0 uses Jackson 2.21.8)
   val akkaSerializationJacksonOverrides = Seq(
     "com.fasterxml.jackson.dataformat" % "jackson-dataformat-cbor",
     "com.fasterxml.jackson.module"     % "jackson-module-parameter-names",
   ).map(_ % jacksonVersion) ++
-    Seq(("com.fasterxml.jackson.module" %% "jackson-module-scala" % jacksonVersion).forScala3TestsUse2_13())
+    Seq("com.fasterxml.jackson.module" %% "jackson-module-scala" % jacksonVersion)
 
   val playJson = "com.typesafe.play" %% "play-json" % playJsonVersion
 
@@ -181,13 +169,11 @@ object Dependencies {
     slf4j ++
       Seq("akka-actor", "akka-actor-typed", "akka-slf4j", "akka-serialization-jackson")
         .map("com.typesafe.akka" %% _ % akkaVersion)
-        .map(_.forScala3TestsUse2_13())
         .map(_.excludeAll(ExclusionRule("org.lz4"))) ++ Seq(
         "at.yawk.lz4" % "lz4-java" % "1.11.4" // CVE‐2025‐12183 + CVE-2025-66566
       ) ++
       Seq("akka-testkit", "akka-actor-testkit-typed")
-        .map("com.typesafe.akka" %% _ % akkaVersion % Test)
-        .map(_.forScala3TestsUse2_13()) ++
+        .map("com.typesafe.akka" %% _ % akkaVersion % Test) ++
       jacksons ++
       akkaSerializationJacksonOverrides ++
       jjwts ++
@@ -196,7 +182,7 @@ object Dependencies {
         guava,
         javaxInject,
         sslConfig
-      ) ++ scalaParserCombinators(scalaVersion).map(_.forScala3TestsUse2_13()) ++ specs2Deps.map(
+      ) ++ scalaParserCombinators(scalaVersion) ++ specs2Deps.map(
         _ % Test
       ) ++ javaTestDeps ++
       scalaReflect(scalaVersion)
@@ -215,9 +201,7 @@ object Dependencies {
     ("io.netty" % "netty-transport-native-epoll" % nettyVersion).classifier("linux-riscv64"),
   ) ++ specs2Deps.map(_ % Test)
 
-  val akkaHttp = ("com.typesafe.akka" %% "akka-http-core" % akkaHttpVersion).cross(CrossVersion.for3Use2_13)
-
-  val akkaHttp2Support = ("com.typesafe.akka" %% "akka-http2-support" % akkaHttpVersion).cross(CrossVersion.for3Use2_13)
+  val akkaHttp = "com.typesafe.akka" %% "akka-http-core" % akkaHttpVersion
 
   val cookieEncodingDependencies = slf4j
 
@@ -274,9 +258,7 @@ object Dependencies {
 
   val streamsDependencies = Seq(
     "org.reactivestreams" % "reactive-streams" % "1.0.4",
-    ("com.typesafe.akka" %% "akka-stream"      % akkaVersion)
-      .forScala3TestsUse2_13()
-      .forScala3TestsExcludeSslConfigCore_213()
+    "com.typesafe.akka"  %% "akka-stream"      % akkaVersion
   ) ++ specs2Deps.map(_ % Test) ++ javaTestDeps
 
   val playServerDependencies = specs2Deps.map(_ % Test) ++ Seq(
@@ -286,9 +268,7 @@ object Dependencies {
   )
 
   val clusterDependencies = Seq(
-    ("com.typesafe.akka" %% "akka-cluster-sharding-typed" % akkaVersion)
-      .forScala3TestsUse2_13()
-      .forScala3TestsExcludeSslConfigCore_213()
+    "com.typesafe.akka" %% "akka-cluster-sharding-typed" % akkaVersion
   )
 
   val fluentleniumVersion = "6.0.0"
@@ -339,22 +319,17 @@ object Dependencies {
 
   val playWsStandaloneVersion = "2.2.18"
   val playWsDeps              = Seq(
-    ("com.typesafe.play" %% "play-ws-standalone"      % playWsStandaloneVersion).forScala3TestsExcludeAkkaOrganization(),
-    ("com.typesafe.play" %% "play-ws-standalone-xml"  % playWsStandaloneVersion).forScala3TestsExcludeAkkaOrganization(),
-    ("com.typesafe.play" %% "play-ws-standalone-json" % playWsStandaloneVersion)
-      .forScala3TestsExcludeAkkaOrganization(),
+    "com.typesafe.play" %% "play-ws-standalone"      % playWsStandaloneVersion,
+    "com.typesafe.play" %% "play-ws-standalone-xml"  % playWsStandaloneVersion,
+    "com.typesafe.play" %% "play-ws-standalone-json" % playWsStandaloneVersion,
     // Update transitive Akka version as needed:
-    ("com.typesafe.akka" %% "akka-stream" % akkaVersion)
-      .forScala3TestsUse2_13()
-      .forScala3TestsExcludeSslConfigCore_213()
-  ) ++ (specs2Deps :+ specsMatcherExtra.forScala3TestsExcludeScalaParserCombinators_3())
+    "com.typesafe.akka" %% "akka-stream" % akkaVersion
+  ) ++ (specs2Deps :+ specsMatcherExtra)
     .map(_ % Test) :+ mockitoAll % Test
 
   // Must use a version of ehcache that supports jcache 1.0.0
   val playAhcWsDeps = Seq(
-    ("com.typesafe.play" %% "play-ahc-ws-standalone" % playWsStandaloneVersion)
-      .forScala3TestsExcludeAkkaOrganization()
-      .forScala3TestsExcludeScalaParserCombinators_3(),
+    "com.typesafe.play"            %% "play-ahc-ws-standalone" % playWsStandaloneVersion,
     "com.typesafe.play"             % "shaded-asynchttpclient" % playWsStandaloneVersion,
     "com.typesafe.play"             % "shaded-oauth"           % playWsStandaloneVersion,
     "com.github.ben-manes.caffeine" % "jcache"                 % caffeineVersion % Test,

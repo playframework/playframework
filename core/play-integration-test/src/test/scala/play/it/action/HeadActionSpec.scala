@@ -24,7 +24,10 @@ import play.shaded.ahc.io.netty.handler.codec.http.HttpHeaders
 import play.shaded.ahc.org.asynchttpclient.netty.NettyResponse
 
 class NettyHeadActionSpec    extends HeadActionSpec with NettyIntegrationSpecification
-class AkkaHttpHeadActionSpec extends HeadActionSpec with AkkaHttpIntegrationSpecification
+class AkkaHttpHeadActionSpec extends HeadActionSpec with AkkaHttpIntegrationSpecification {
+  // Akka HTTP 10.8 never renders a Content-Length header for HEAD responses (see akka/akka-http#4213)
+  override def headResponsesHaveContentLength = false
+}
 
 trait HeadActionSpec
     extends Specification
@@ -32,6 +35,9 @@ trait HeadActionSpec
     with DefaultAwaitTimeout
     with ServerIntegrationSpecification {
   sequential
+
+  /** Whether the server backend renders the Content-Length of the equivalent GET response for HEAD requests */
+  def headResponsesHaveContentLength: Boolean = true
 
   "HEAD requests" should {
     def webSocketResponse(implicit Action: DefaultActionBuilder): Routes = {
@@ -99,6 +105,7 @@ trait HeadActionSpec
       import scala.jdk.CollectionConverters._
       val firstHeaders  = headHeaders.remove(DATE)
       val secondHeaders = getHeaders.remove(DATE)
+      if (!headResponsesHaveContentLength) secondHeaders.remove(CONTENT_LENGTH)
 
       // HTTPHeaders doesn't seem to be anything as simple as an equals method, so let's compare A !< B && B >! A
       val notInFirst = secondHeaders.asScala.collectFirst {
@@ -155,7 +162,8 @@ trait HeadActionSpec
       val response = await(client.url("/stream/10").head())
 
       response.body[String] must_== ""
-      response.header(CONTENT_LENGTH) must beSome("10")
+      if (headResponsesHaveContentLength) response.header(CONTENT_LENGTH) must beSome("10")
+      else response.header(CONTENT_LENGTH) must beNone
     }
   }
 }

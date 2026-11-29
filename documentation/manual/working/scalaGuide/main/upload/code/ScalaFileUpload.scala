@@ -145,7 +145,7 @@ package scalaguide.upload.fileupload {
           val fileSink    = FileIO.toPath(path)
           val accumulator = Accumulator(fileSink)
           accumulator.map {
-            case IOResult(count, status) =>
+            case IOResult(count) =>
               FilePart(partName, filename, contentType, file, count, dispositionType)
           }(ec)
       }

@@ -2,7 +2,7 @@
 
 //#akka-update
 // The newer Akka version you want to use.
-val akkaVersion = "2.6.21"
+val akkaVersion = "2.11.0"
 
 // Akka dependencies used by Play
 libraryDependencies ++= Seq(
@@ -18,23 +18,10 @@ libraryDependencies ++= Seq(
 
 //#akka-http-update
 // The newer Akka HTTP version you want to use.
-val akkaHTTPVersion = "10.2.10"
+val akkaHTTPVersion = "10.8.0"
 
-// Akka HTTP dependencies used by Play
+// Akka HTTP dependencies used by Play (includes HTTP/2 support)
 libraryDependencies ++= Seq(
-  "com.typesafe.akka" %% "akka-http-core" % akkaHTTPVersion,
-  // Add this one if you are using HTTP/2
-  // (e.g. with enabled PlayAkkaHttp2Support sbt plugin in build.sbt)
-  "com.typesafe.akka" %% "akka-http2-support" % akkaHTTPVersion
+  "com.typesafe.akka" %% "akka-http-core" % akkaHTTPVersion
 )
 //#akka-http-update
-
-//#akka-exclude-213artifacts
-// ...
-// scalaVersion := "3.x.x" // When using Scala 3...
-// ...
-
-// ...and if using Akka HTTP version 10.5.x or newer
-// you need to set following setting in your build.sbt file:
-PlayKeys.akkaHttpScala3Artifacts := true
-//#akka-exclude-213artifacts

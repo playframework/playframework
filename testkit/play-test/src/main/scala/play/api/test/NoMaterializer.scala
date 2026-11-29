@@ -14,7 +14,6 @@ import akka.actor.ActorSystem
 import akka.actor.Cancellable
 import akka.actor.Props
 import akka.event.LoggingAdapter
-import akka.stream.ActorMaterializerSettings
 import akka.stream.Attributes
 import akka.stream.ClosedShape
 import akka.stream.Graph
@@ -49,12 +48,6 @@ object NoMaterializer extends Materializer {
       task: Runnable
   ): Cancellable = throw new UnsupportedOperationException("NoMaterializer does not provide scheduleAtFixedRate")
 
-  override def schedulePeriodically(
-      initialDelay: FiniteDuration,
-      interval: FiniteDuration,
-      task: Runnable
-  ): Cancellable = throw new UnsupportedOperationException("NoMaterializer does not provide schedulePeriodically")
-
   override def shutdown(): Unit = throw new UnsupportedOperationException("NoMaterializer does not provide shutdown")
 
   override def isShutdown: Boolean =
@@ -71,7 +64,4 @@ object NoMaterializer extends Materializer {
 
   private[akka] override def actorOf(context: MaterializationContext, props: Props): ActorRef =
     throw new UnsupportedOperationException("NoMaterializer does not provide actorOf")
-
-  override def settings: ActorMaterializerSettings =
-    throw new UnsupportedOperationException("NoMaterializer does not provide settings")
 }

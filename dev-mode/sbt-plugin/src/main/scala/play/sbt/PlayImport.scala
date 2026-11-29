@@ -130,9 +130,10 @@ object PlayImport {
     val includeDocumentationInBinary =
       SettingKey[Boolean]("includeDocumentationInBinary", "Includes the Documentation inside the distribution binary.")
 
+    @deprecated("Has no effect: Play ships with Akka HTTP 10.8, which provides Scala 3 artifacts", "2.10.0")
     val akkaHttpScala3Artifacts = SettingKey[Boolean](
       "akkaHttpScala3Artifacts",
-      "Needs to be set to true to use Akka HTTP Scala 3 artifacts (available since Akka HTTP 10.5.0)"
+      "Deprecated, has no effect: Play ships with Akka HTTP 10.8, which provides Scala 3 artifacts"
     )
   }
 }

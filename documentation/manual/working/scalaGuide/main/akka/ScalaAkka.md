@@ -141,75 +141,17 @@ If you haven't switched to the Netty server backend and therefore are using Play
 
 @[akka-http-update](code/scalaguide.akkaupdate.sbt)
 
-### Important note on using Akka HTTP 10.5.0 or newer with Scala 3
+### Akka license and repository
 
-Starting with Akka version [2.7.0](https://github.com/akka/akka/pull/31561) and Akka HTTP version [10.4.0](https://doc.akka.io/docs/akka-http/current/release-notes/10.4.x.html#10-4-0), those libraries are published under the  [Business Source License (BSL) v1.1](https://doc.akka.io/docs/akka/current/project/licenses.html). This means that when using these Akka or Akka HTTP versions (or newer), your company might need to pay license fees. For more details, refer to the [Akka License FAQ](https://www.lightbend.com/akka/license-faq). On another note, starting with Akka HTTP version 10.5.0 [native Scala 3 artifacts get published](https://github.com/akka/akka-http/releases/tag/v10.5.0).
-Play does not ship with those newer versions, but instead it defaults to using Akka 2.6 and Akka HTTP 10.2.x. You are free to upgrade to the newer commercial versions, as described in the previous section.  However, if you choose to do so and want to use Scala 3, you need to set `akkaHttpScala3Artifacts := true`  to exclude any Akka HTTP Scala 2.13 artifacts that Play depends on by default:
+Starting with Akka version [2.7.0](https://github.com/akka/akka/pull/31561) and Akka HTTP version [10.4.0](https://doc.akka.io/docs/akka-http/current/release-notes/10.4.x.html#10-4-0), those libraries are published under the [Business Source License (BSL) v1.1](https://doc.akka.io/docs/akka/current/project/licenses.html). Play ships with Akka 2.11 and Akka HTTP 10.8, so your company might need to pay license fees. For more details, refer to the [Akka License FAQ](https://www.lightbend.com/akka/license-faq).
 
-@[akka-exclude-213artifacts](code/scalaguide.akkaupdate.sbt)
-
-This is necessary because Play uses the `for3Use2_13` cross version [workaround](https://www.scala-lang.org/blog/2021/04/08/scala-3-in-sbt.html#using-scala-213-libraries-in-scala-3) to make Akka HTTP 10.2.x work with Scala 3. The above setting disables this behaviour to make sure there are no Akka HTTP Scala 2 artifacts on the classpath (which very likely will conflict with the Akka HTTP Scala 3 artifacts you upgrade to).
-
-Be aware, however, that using this `akkaHttpScala3Artifacts` approach only works when the `PlayAkkaHttpServer` sbt plugin is enabled. If the plugin is not active, but the `play-akka-http-server` dependency is pulled in directly like
-
-```scala
-lazy val root = project.in(file("."))
-  // PlayAkkaHttpServer, PlayScala, etc. not activated
-  .settings(
-    // ...
-    Compile / mainClass := Some("play.core.server.ProdServerStart"),
-    libraryDependencies ++= Seq(
-      "com.typesafe.play" %% "play-akka-http-server" % "<play_version>",
-    )
-  )
-```
-
-you have to manually apply what `akkaHttpScala3Artifacts` would do:
-
-```scala
-val akkaDeps =
-  Seq("akka-actor", "akka-actor-typed", "akka-slf4j", "akka-serialization-jackson", "akka-stream")
-val scala2Deps = Map(
-  "com.typesafe.akka"            -> ("2.6.21", akkaDeps),
-  "com.typesafe"                 -> ("0.6.1", Seq("ssl-config-core")),
-  "com.fasterxml.jackson.module" -> ("2.14.3", Seq("jackson-module-scala"))
-)
-
-lazy val root = project.in(file("."))
-  // PlayAkkaHttpServer, PlayScala, PlayJava, etc. not activated
-  .settings(
-    // ...
-    Compile / mainClass := Some("play.core.server.ProdServerStart"),
-    libraryDependencies ++= Seq(
-      "com.typesafe.play" %% "play-akka-http-server" % "<play_version>",
-    )
-    // Work around needed because akka-http 10.2.x is not published for Scala 3
-    excludeDependencies ++=
-      (if (scalaBinaryVersion.value == "3") {
-        scala2Deps.flatMap(e => e._2._2.map(_ + "_3").map(ExclusionRule(e._1, _))).toSeq
-      } else {
-        Seq.empty
-      }),
-    libraryDependencies ++=
-      (if (scalaBinaryVersion.value == "3") {
-        scala2Deps.flatMap(e => e._2._2.map(e._1 %% _ % e._2._1).map(_.cross(CrossVersion.for3Use2_13))).toSeq
-      } else {
-        Seq.empty
-      }),
-  )
-```
-
-### Using Cluster Sharding and Akka HTTP without native Scala 3 artifacts
-
-If you use Scala 3 and Akka HTTP version 10.4 or earlier (which does not provide native Scala 3 artifacts) and want to use [[Cluster Sharding for Akka Typed|AkkaClusterSharding]] you have to apply the `for3Use2_13` cross version [workaround](https://www.scala-lang.org/blog/2021/04/08/scala-3-in-sbt.html#using-scala-213-libraries-in-scala-3) to make things work:
+These Akka versions are not published to Maven Central, but only to the Akka library repository, which requires a token. Get a token at [account.akka.io](https://account.akka.io/token) and add the repository to your build (or to your global sbt settings, e.g. `~/.sbt/1.0/akka.sbt`):
 
 ```sbt
-libraryDependencies += clusterSharding
-libraryDependencies += ("com.typesafe.akka" %% "akka-cluster-sharding-typed" % "2.6.21").cross(CrossVersion.for3Use2_13)
-excludeDependencies += sbt.ExclusionRule("com.typesafe.akka", "akka-cluster-sharding-typed_3")
+resolvers += "akka-secure-mvn" at "https://repo.akka.io/<token>/secure"
 ```
 
-This configuration ensures that Cluster Sharding for Akka Typed can be used seamlessly with Scala 3 and Akka HTTP versions that lack native Scala 3 artifacts.
+Akka and Akka HTTP publish native Scala 3 artifacts, so no extra settings are needed when using Scala 3.
 
 > **Note:** When doing such updates, keep in mind that you need to follow Akka's [Binary Compatibility Rules](https://doc.akka.io/docs/akka/2.6/common/binary-compatibility-rules.html). And if you are manually adding other Akka artifacts, remember to keep the version of all the Akka artifacts consistent since [mixed versioning is not allowed](https://doc.akka.io/docs/akka/2.6/common/binary-compatibility-rules.html#mixed-versioning-is-not-allowed).
 

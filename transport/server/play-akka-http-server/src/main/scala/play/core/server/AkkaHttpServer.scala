@@ -221,24 +221,14 @@ class AkkaHttpServer(context: AkkaHttpServer.Context) extends Server {
   ): Http.ServerBinding = {
     // TODO: pass in Inet.SocketOption and LoggerAdapter params?
     val bindingFuture: Future[Http.ServerBinding] =
-      try {
-        Http()(context.actorSystem)
-          .bindAndHandleAsync(
-            handler = handleRequest(_, connectionContext.isSecure),
-            interface = context.config.address,
-            port = port,
-            connectionContext = connectionContext,
-            settings = createServerSettings(port, connectionContext, secure)
-          )(context.materializer)
-      } catch {
-        // Http2SupportNotPresentException is private[akka] so we need to match the name
-        case e: Throwable if e.getClass.getSimpleName == "Http2SupportNotPresentException" =>
-          throw new RuntimeException(
-            "HTTP/2 enabled but akka-http2-support not found. " +
-              "Add .enablePlugins(PlayAkkaHttp2Support) in build.sbt",
-            e
-          )
-      }
+      Http()(context.actorSystem)
+        .bindAndHandleAsync(
+          handler = handleRequest(_, connectionContext.isSecure),
+          interface = context.config.address,
+          port = port,
+          connectionContext = connectionContext,
+          settings = createServerSettings(port, connectionContext, secure)
+        )(context.materializer)
 
     Await.result(bindingFuture, bindTimeout)
   }

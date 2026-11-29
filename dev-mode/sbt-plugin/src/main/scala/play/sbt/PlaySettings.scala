@@ -270,7 +270,7 @@ object PlaySettings {
   )
 
   lazy val akkaHttpSettings = Seq[Setting[_]](
-    akkaHttpScala3Artifacts := false // Play ships with Akka HTTP 10.2.x which does not provide Scala 3 artifacts yet
+    akkaHttpScala3Artifacts := true // Akka HTTP 10.8 ships Scala 3 artifacts; the key has no effect anymore
   )
 
   /**

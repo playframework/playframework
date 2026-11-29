@@ -9,6 +9,7 @@ import akka.stream.scaladsl.Flow
 import akka.stream.scaladsl.Keep
 import akka.stream.scaladsl.Sink
 import akka.stream.scaladsl.Source
+import akka.stream.CompletionStrategy
 import akka.stream.Materializer
 import akka.stream.OverflowStrategy
 
@@ -40,7 +41,16 @@ object ActorFlow {
       overflowStrategy: OverflowStrategy = OverflowStrategy.fail
   )(implicit factory: ActorRefFactory, mat: Materializer): Flow[In, Out, _] = {
     val (outActor, publisher) = Source
-      .actorRef[Out](bufferSize, overflowStrategy)
+      .actorRef[Out](
+        {
+          case Status.Success(s: CompletionStrategy) => s
+          case Status.Success(_)                     => CompletionStrategy.draining
+          case Status.Success                        => CompletionStrategy.draining
+        }: PartialFunction[Any, CompletionStrategy],
+        { case Status.Failure(cause) => cause }: PartialFunction[Any, Throwable],
+        bufferSize,
+        overflowStrategy
+      )
       .toMat(Sink.asPublisher(false))(Keep.both)
       .run()
 
@@ -60,7 +70,8 @@ object ActorFlow {
             case _ => SupervisorStrategy.Stop
           }
         })),
-        Status.Success(())
+        Status.Success(()),
+        (t: Throwable) => Status.Failure(t)
       ),
       Source.fromPublisher(publisher)
     )

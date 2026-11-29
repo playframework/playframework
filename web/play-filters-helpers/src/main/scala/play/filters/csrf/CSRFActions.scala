@@ -190,8 +190,7 @@ class CSRFAction(
         .map(_._2)
         .concatSubstreams
         .withAttributes(
-          // Supervision.resumingDecider does not work as long as we use for3Use2_13, see #12797, so we use the getter for now
-          ActorAttributes.supervisionStrategy(Supervision.getResumingDecider.asInstanceOf[Supervision.Decider])
+          ActorAttributes.supervisionStrategy(Supervision.resumingDecider)
         )
         .toMat(Sink.head[Source[ByteString, _]])(Keep.right)
     ).mapFuture { validatedBodySource =>

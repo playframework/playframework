@@ -93,8 +93,7 @@ object Multipart {
           }
           .concatSubstreams
           .withAttributes(
-            // Supervision.resumingDecider does not work as long as we use for3Use2_13, see #12797, so we use the getter for now
-            ActorAttributes.supervisionStrategy(Supervision.getResumingDecider.asInstanceOf[Supervision.Decider])
+            ActorAttributes.supervisionStrategy(Supervision.resumingDecider)
           )
 
         partHandler.through(multipartFlow)
@@ -186,12 +185,8 @@ object Multipart {
     case FileInfo(partName, filename, contentType, dispositionType) =>
       val tempFile = temporaryFileCreator.create("multipartBody", "asTemporaryFile")
       Accumulator(FileIO.toPath(tempFile.path)).mapFuture {
-        // Can't use unapply in Scala 3 here as long as we use the .cross(CrossVersion.for3Use2_13) workaround for akka-http
-        // That's because Scala 3 changed the unapply signature/behaviour and here we try to call unapply of a Scala 2 artifacts
-        // from a Scala 3 artifact, which results in:
-        // [error] java.lang.NoSuchMethodError: 'akka.stream.IOResult akka.stream.IOResult$.unapply(akka.stream.IOResult)'
-        case r: IOResult if r.status.isFailure => Future.failed(r.status.failed.get)
-        case r: IOResult if r.status.isSuccess =>
+        // Write failures are signalled by failing the materialized Future, so IOResult is always a success here
+        case r: IOResult =>
           Future.successful(
             FilePart(
               partName,

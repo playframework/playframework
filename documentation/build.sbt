@@ -13,6 +13,14 @@ import sbtheader.LineCommentCreator
 
 ThisBuild / javafmtFormatterCompatibleJavaVersion := 11
 
+// Akka 2.7+ and Akka HTTP 10.4+ are only published to the Akka library repository, which requires a token.
+// Copy/pasted from project/AkkaSnapshotRepositories.scala.
+ThisBuild / resolvers ++= sys.env
+  .get("AKKA_REPO_TOKEN")
+  .filter(_.trim.nonEmpty)
+  .map(token => "akka-secure-mvn".at(s"https://repo.akka.io/${token.trim}/secure"))
+  .toSeq
+
 val DocsApplication = config("docs").hide
 
 lazy val main = Project("Play-Documentation", file("."))

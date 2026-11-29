@@ -11,6 +11,7 @@ import static play.test.Helpers.*;
 
 import akka.NotUsed;
 import akka.actor.Status;
+import akka.stream.CompletionStrategy;
 import akka.stream.OverflowStrategy;
 import akka.stream.javadsl.FileIO;
 import akka.stream.javadsl.Source;
@@ -231,7 +232,14 @@ public class JavaStream extends WithApplication {
     public Result index() {
       // Prepare a chunked text stream
       Source<ByteString, ?> source =
-          Source.<ByteString>actorRef(256, OverflowStrategy.dropNew())
+          Source.<ByteString>actorRef(
+                  msg ->
+                      msg instanceof Status.Success
+                          ? Optional.of(CompletionStrategy.draining())
+                          : Optional.empty(),
+                  msg -> Optional.empty(),
+                  256,
+                  OverflowStrategy.dropNew())
               .mapMaterializedValue(
                   sourceActor -> {
                     sourceActor.tell(ByteString.fromString("kiki"), null);

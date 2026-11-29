@@ -194,6 +194,9 @@ object BuildSettings {
       (organization.value %% moduleName.value % version).cross(cross)
     }.toSet,
     mimaBinaryIssueFilters ++= Seq(
+      // Akka 2.11 removed Materializer.schedulePeriodically and Materializer.settings, so NoMaterializer can't override them anymore
+      ProblemFilters.exclude[DirectMissingMethodProblem]("akka.stream.testkit.NoMaterializer.schedulePeriodically"),
+      ProblemFilters.exclude[DirectMissingMethodProblem]("akka.stream.testkit.NoMaterializer.settings"),
     ),
     (Compile / unmanagedSourceDirectories) += {
       val suffix = CrossVersion.partialVersion(scalaVersion.value) match {

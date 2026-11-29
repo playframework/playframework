@@ -28,7 +28,13 @@ object ScriptedTools extends AutoPlugin {
 
   override def projectSettings: Seq[Def.Setting[_]] = Def.settings(
     // This is copy/pasted from AkkaSnapshotRepositories since scripted tests also need
-    // the snapshot resolvers in `cron` builds.
+    // the Akka library repository (Akka 2.7+ is not on Maven Central)...
+    resolvers ++= sys.env
+      .get("AKKA_REPO_TOKEN")
+      .filter(_.trim.nonEmpty)
+      .map(token => "akka-secure-mvn".at(s"https://repo.akka.io/${token.trim}/secure"))
+      .toSeq,
+    // ...and the snapshot resolvers in `cron` builds.
     // If this is a scheduled GitHub Action
     // https://docs.github.com/en/actions/learn-github-actions/environment-variables
     resolvers ++= sys.env
