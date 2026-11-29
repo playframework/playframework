@@ -11,7 +11,6 @@ import scala.collection.mutable.ListBuffer
 import scala.concurrent.duration.Duration
 import scala.concurrent.Await
 import scala.concurrent.Future
-import scala.util.Success
 
 import akka.stream.scaladsl._
 import akka.stream.stage._
@@ -24,7 +23,6 @@ import akka.stream.Materializer
 import akka.stream.Outlet
 import akka.stream.Supervision
 import akka.util.ByteString
-import akka.Done
 import play.api.http.HttpErrorHandler
 import play.api.http.Status._
 import play.api.libs.streams.Accumulator
@@ -41,7 +39,6 @@ object Multipart {
   private final val maxHeaderBuffer = 4096
   private val KeyValue              = """^([a-zA-Z_0-9]+)="?(.*?)"?$""".r
   private val ExtendedKeyValue      = """^([a-zA-Z_0-9]+)\*=(.*?)'.*'(.*?)$""".r
-  private[this] val SuccessDone     = Success(Done)
 
   /**
    * Parses the stream into a stream of [[play.api.mvc.MultipartFormData.Part]] to be handled by `partHandler`.
