@@ -11,6 +11,7 @@ import akka.stream.scaladsl.Sink
 import akka.stream.scaladsl.Source
 import akka.stream.Materializer
 import akka.stream.OverflowStrategy
+import akka.stream.CompletionStrategy
 
 /**
  * Provides a flow that is handled by an actor.
@@ -40,7 +41,14 @@ object ActorFlow {
       overflowStrategy: OverflowStrategy = OverflowStrategy.fail
   )(implicit factory: ActorRefFactory, mat: Materializer): Flow[In, Out, _] = {
     val (outActor, publisher) = Source
-      .actorRef[Out](bufferSize, overflowStrategy)
+      .actorRef({
+          case Status.Success(s: CompletionStrategy) => s
+          case Status.Success(_) => CompletionStrategy.draining
+          case Status.Success => CompletionStrategy.draining
+        },
+        { case Status.Failure(cause) => cause },
+        bufferSize,
+        overflowStrategy)
       .toMat(Sink.asPublisher(false))(Keep.both)
       .run()
 
@@ -60,7 +68,8 @@ object ActorFlow {
             case _ => SupervisorStrategy.Stop
           }
         })),
-        Status.Success(())
+        Status.Success(()),
+        t => Status.Failure(t)
       ),
       Source.fromPublisher(publisher)
     )

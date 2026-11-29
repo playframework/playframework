@@ -11,7 +11,9 @@ import scala.collection.mutable.ListBuffer
 import scala.concurrent.duration.Duration
 import scala.concurrent.Await
 import scala.concurrent.Future
+import scala.util.Success
 
+import akka.Done
 import akka.stream.scaladsl._
 import akka.stream.stage._
 import akka.stream.ActorAttributes
@@ -39,6 +41,7 @@ object Multipart {
   private final val maxHeaderBuffer = 4096
   private val KeyValue              = """^([a-zA-Z_0-9]+)="?(.*?)"?$""".r
   private val ExtendedKeyValue      = """^([a-zA-Z_0-9]+)\*=(.*?)'.*'(.*?)$""".r
+  private[this] val SuccessDone = Success(Done)
 
   /**
    * Parses the stream into a stream of [[play.api.mvc.MultipartFormData.Part]] to be handled by `partHandler`.
@@ -185,24 +188,19 @@ object Multipart {
   def handleFilePartAsTemporaryFile(temporaryFileCreator: TemporaryFileCreator): FilePartHandler[TemporaryFile] = {
     case FileInfo(partName, filename, contentType, dispositionType) =>
       val tempFile = temporaryFileCreator.create("multipartBody", "asTemporaryFile")
-      Accumulator(FileIO.toPath(tempFile.path)).mapFuture {
-        // Can't use unapply in Scala 3 here as long as we use the .cross(CrossVersion.for3Use2_13) workaround for akka-http
-        // That's because Scala 3 changed the unapply signature/behaviour and here we try to call unapply of a Scala 2 artifacts
-        // from a Scala 3 artifact, which results in:
-        // [error] java.lang.NoSuchMethodError: 'akka.stream.IOResult akka.stream.IOResult$.unapply(akka.stream.IOResult)'
-        case r: IOResult if r.status.isFailure => Future.failed(r.status.failed.get)
-        case r: IOResult if r.status.isSuccess =>
-          Future.successful(
-            FilePart(
-              partName,
-              filename,
-              contentType,
-              tempFile,
-              r.count,
-              dispositionType,
-              tf => Some(ByteString.fromArray(java.nio.file.Files.readAllBytes(tf.path)))
-            )
+      Accumulator(FileIO.toPath(tempFile.path)).mapFuture { (r: IOResult) =>
+        // an IOResult is always success (a failed IO materializes as a failed stream)
+        Future.successful(
+          FilePart(
+            partName,
+            filename,
+            contentType,
+            tempFile,
+            r.count,
+            dispositionType,
+            tf => Some(ByteString.fromArray(java.nio.file.Files.readAllBytes(tf.path)))
           )
+        )
       }
   }
 
