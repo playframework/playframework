@@ -5,7 +5,7 @@ spotless = "8.12.0"
 assertj = "3.27.7"
 commons-io = "2.22.0"
 freemarker = "2.3.35"
-mockito = "5.24.0"
+mockito = "5.25.0"
 kotlin-plugin = "2.4.21"
 
 [libraries]
