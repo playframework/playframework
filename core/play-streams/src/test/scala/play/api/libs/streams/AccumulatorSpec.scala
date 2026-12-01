@@ -128,7 +128,7 @@ class AccumulatorSpec extends Specification {
         val inner                  = Promise[Accumulator[ByteString, ByteString]]()
         val (upstreamDone, result) = Source
           .empty[ByteString]
-          .watchTermination()(Keep.right)
+          .watchTermination(Keep.right)
           .toMat(Accumulator.flatten(inner.future).toSink)(Keep.both)
           .run()
 
