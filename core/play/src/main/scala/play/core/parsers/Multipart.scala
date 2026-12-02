@@ -182,24 +182,17 @@ object Multipart {
   def handleFilePartAsTemporaryFile(temporaryFileCreator: TemporaryFileCreator): FilePartHandler[TemporaryFile] = {
     case FileInfo(partName, filename, contentType, dispositionType) =>
       val tempFile = temporaryFileCreator.create("multipartBody", "asTemporaryFile")
-      Accumulator(FileIO.toPath(tempFile.path)).mapFuture {
-        // Can't use unapply in Scala 3 here as long as we use the .cross(CrossVersion.for3Use2_13) workaround for pekko-http
-        // That's because Scala 3 changed the unapply signature/behaviour and here we try to call unapply of a Scala 2 artifacts
-        // from a Scala 3 artifact, which results in:
-        // [error] java.lang.NoSuchMethodError: 'org.apache.pekko.stream.IOResult org.apache.pekko.stream.IOResult$.unapply(org.apache.pekko.stream.IOResult)'
-        case r: IOResult if r.status.isFailure => Future.failed(r.status.failed.get)
-        case r: IOResult if r.status.isSuccess =>
-          Future.successful(
-            FilePart(
-              partName,
-              filename,
-              contentType,
-              tempFile,
-              r.count,
-              dispositionType,
-              tf => Some(ByteString.fromArray(java.nio.file.Files.readAllBytes(tf.path)))
-            )
-          )
+      Accumulator(FileIO.toPath(tempFile.path)).map { (r: IOResult) =>
+        // FileIO.toPath fails its materialized future on I/O errors.
+        FilePart(
+          partName,
+          filename,
+          contentType,
+          tempFile,
+          r.count,
+          dispositionType,
+          tf => Some(ByteString.fromArray(java.nio.file.Files.readAllBytes(tf.path)))
+        )
       }
   }
 
