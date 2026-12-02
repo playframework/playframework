@@ -3,7 +3,7 @@
  */
 
 object ScalaVersions {
-  val scala212Version   = "2.12.21"
+  val scala212Version   = "2.13.18"
   val scala213Version   = "2.13.18"
   val scala33LTSVersion = "3.3.9"
   val scala39LTSVersion = "3.9.0"
