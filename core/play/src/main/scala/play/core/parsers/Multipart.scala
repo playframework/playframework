@@ -185,18 +185,16 @@ object Multipart {
   def handleFilePartAsTemporaryFile(temporaryFileCreator: TemporaryFileCreator): FilePartHandler[TemporaryFile] = {
     case FileInfo(partName, filename, contentType, dispositionType) =>
       val tempFile = temporaryFileCreator.create("multipartBody", "asTemporaryFile")
-      Accumulator(FileIO.toPath(tempFile.path)).mapFuture { (r: IOResult) =>
-        // an IOResult is always success (a failed IO materializes as a failed stream)
-        Future.successful(
-          FilePart(
-            partName,
-            filename,
-            contentType,
-            tempFile,
-            r.count,
-            dispositionType,
-            tf => Some(ByteString.fromArray(java.nio.file.Files.readAllBytes(tf.path)))
-          )
+      Accumulator(FileIO.toPath(tempFile.path)).map { (r: IOResult) =>
+        // FileIO.toPath fails its materialized future on I/O errors.
+        FilePart(
+          partName,
+          filename,
+          contentType,
+          tempFile,
+          r.count,
+          dispositionType,
+          tf => Some(ByteString.fromArray(java.nio.file.Files.readAllBytes(tf.path)))
         )
       }
   }
