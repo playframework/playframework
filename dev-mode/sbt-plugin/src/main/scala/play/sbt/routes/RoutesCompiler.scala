@@ -192,7 +192,7 @@ object RoutesCompiler extends AutoPlugin {
     val (products, errors) = syncIncremental(cacheDirectory, ops) { (opsToRun: Seq[RoutesCompilerOp]) =>
       val errs = Seq.newBuilder[RoutesCompilationError]
 
-      val opResults: Map[RoutesCompilerOp, OpResult] = opsToRun.map { op =>
+      val opResults: Map[RoutesCompilerOp, OpResult] = opsToRun.iterator.map { op =>
         play.routes.compiler.RoutesCompiler.compile(op.task, generator, generatedDir) match {
           case Right(inputs) =>
             op -> OpSuccess(Set(op.task.file), inputs.toSet)
@@ -201,7 +201,7 @@ object RoutesCompiler extends AutoPlugin {
             errs ++= details
             op -> OpFailure
         }
-      }(scala.collection.breakOut)
+      }.toMap
 
       opResults -> errs.result()
     }
@@ -215,7 +215,7 @@ object RoutesCompiler extends AutoPlugin {
       throw exceptions.head
     }
 
-    products.to[Seq]
+    products.to(Seq)
   }
 
   private def reportCompilationError(log: Logger, error: PlayException.ExceptionSource) = {
