@@ -11,7 +11,6 @@ import scala.collection.mutable.ListBuffer
 import scala.concurrent.duration.Duration
 import scala.concurrent.Await
 import scala.concurrent.Future
-import scala.util.Failure
 
 import org.apache.pekko.stream.scaladsl._
 import org.apache.pekko.stream.stage._
@@ -183,20 +182,17 @@ object Multipart {
   def handleFilePartAsTemporaryFile(temporaryFileCreator: TemporaryFileCreator): FilePartHandler[TemporaryFile] = {
     case FileInfo(partName, filename, contentType, dispositionType) =>
       val tempFile = temporaryFileCreator.create("multipartBody", "asTemporaryFile")
-      Accumulator(FileIO.toPath(tempFile.path)).mapFuture {
-        case IOResult(_, Failure(error)) => Future.failed(error)
-        case IOResult(count, _)          =>
-          Future.successful(
-            FilePart(
-              partName,
-              filename,
-              contentType,
-              tempFile,
-              count,
-              dispositionType,
-              tf => Some(ByteString.fromArray(java.nio.file.Files.readAllBytes(tf.path)))
-            )
-          )
+      Accumulator(FileIO.toPath(tempFile.path)).map { (r: IOResult) =>
+        // FileIO.toPath fails its materialized future on I/O errors.
+        FilePart(
+          partName,
+          filename,
+          contentType,
+          tempFile,
+          r.count,
+          dispositionType,
+          tf => Some(ByteString.fromArray(java.nio.file.Files.readAllBytes(tf.path)))
+        )
       }
   }
 
