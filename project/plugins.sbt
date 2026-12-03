@@ -12,7 +12,7 @@ val sbtJavaFormatter   = "0.14.0"
 val sbtJmh             = "0.4.9"
 val webjarsLocatorCore = "0.59"
 val sbtHeader          = "5.11.0"
-val scalafmt           = "2.5.6"
+val scalafmt           = "2.6.2"
 val sbtTwirl: String   =
   sys.props.getOrElse("twirl.version", "2.1.0-M9+192-512e88ed-SNAPSHOT") // sync with documentation/project/plugins.sbt
 
