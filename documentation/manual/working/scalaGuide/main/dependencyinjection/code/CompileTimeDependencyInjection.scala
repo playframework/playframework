@@ -103,8 +103,9 @@ package routers {
   }
 
 //#routers
-  import play.api._
+  import play.api.ApplicationLoader
   import play.api.ApplicationLoader.Context
+  import play.api.BuiltInComponentsFromContext
   import play.filters.HttpFiltersComponents
   import router.Routes
 
