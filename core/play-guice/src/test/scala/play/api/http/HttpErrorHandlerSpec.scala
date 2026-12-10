@@ -6,6 +6,7 @@ package play.api.http
 
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionStage
+import java.util.concurrent.ExecutionException
 
 import scala.concurrent.duration.Duration
 import scala.concurrent.Await
@@ -32,6 +33,7 @@ import play.api.Configuration
 import play.api.Environment
 import play.api.Mode
 import play.api.OptionalSourceMapper
+import play.api.UnexpectedException
 import play.core.test.FakeRequest
 import play.core.test.Fakes
 import play.http
@@ -211,6 +213,26 @@ class HttpErrorHandlerSpec extends Specification {
     "work with a custom java handler" in {
       val result = handler(classOf[CustomJavaErrorHandler].getName, Mode.Prod).onClientError(FakeRequest(), 400)
       await(result).header.status must_== 200
+    }
+  }
+
+  "HttpErrorHandlerExceptions.throwableToUsefulException" should {
+    "keep an ExecutionException without a cause as the cause in dev mode" in {
+      val exception = new ExecutionException("no cause", null)
+      val useful    = HttpErrorHandlerExceptions.throwableToUsefulException(None, isProd = false, exception)
+      useful.getCause must beTheSameAs[Throwable](exception)
+    }
+    "keep an ExecutionException without a cause as the unexpected exception in prod mode" in {
+      val exception = new ExecutionException("no cause", null)
+      HttpErrorHandlerExceptions.throwableToUsefulException(None, isProd = true, exception) must beLike {
+        case unexpected: UnexpectedException => unexpected.unexpected must beSome[Throwable](exception)
+      }
+    }
+    "unwrap the cause of an ExecutionException" in {
+      val cause     = new RuntimeException("the cause")
+      val exception = new ExecutionException(cause)
+      val useful    = HttpErrorHandlerExceptions.throwableToUsefulException(None, isProd = false, exception)
+      useful.getCause must beTheSameAs[Throwable](cause)
     }
   }
 

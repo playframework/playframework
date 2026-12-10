@@ -383,10 +383,10 @@ object HttpErrorHandlerExceptions {
       isProd: Boolean,
       throwable: Throwable
   ): UsefulException = throwable match {
-    case useful: UsefulException => useful
-    case e: ExecutionException   => throwableToUsefulException(sourceMapper, isProd, e.getCause)
-    case prodException if isProd => UnexpectedException(unexpected = Some(prodException))
-    case e                       =>
+    case useful: UsefulException                     => useful
+    case e: ExecutionException if e.getCause != null => throwableToUsefulException(sourceMapper, isProd, e.getCause)
+    case prodException if isProd                     => UnexpectedException(unexpected = Some(prodException))
+    case e                                           =>
       handlers.foldLeft(e) {
         case (e, (_, handler)) => handler.applyOrElse(e, identity[Throwable])
       } match {
