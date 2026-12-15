@@ -14,17 +14,7 @@ permissions:
 
 jobs:
   dependency-graph:
-    name: Submit dependencies to GitHub
-    runs-on: ubuntu-latest
-    env:
-      SBT_OPTS: "-Xmx2G"
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-          ref: ${{ inputs.ref }}
-      - uses: sbt/setup-sbt@v1
-      - uses: scalacenter/sbt-dependency-submission@v3 # for root project
-      - uses: scalacenter/sbt-dependency-submission@v3
-        with:
-          working-directory: './documentation/'
+    uses: playframework/.github/.github/workflows/dependency-graph.yml@v4
+    with:
+      working-directories: '[".", "./documentation/"]'
+      sbt-opts: "-Xmx2G"
