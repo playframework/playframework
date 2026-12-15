@@ -9,9 +9,8 @@ permissions: {}
 jobs:
   update_release_draft:
     permissions:
-      pull-requests: write # to add label to PR (release-drafter/release-drafter)
-      contents: write # to create a github release (release-drafter/release-drafter)
-
+      contents: write
+      pull-requests: read
     runs-on: ubuntu-latest
     steps:
       - uses: release-drafter/release-drafter@v7
@@ -19,5 +18,3 @@ jobs:
           name: "Play $RESOLVED_VERSION"
           config-name: release-drafts/increasing-patch-version.yml # located in .github/ in the default branch within this or the .github repo
           commitish: ${{ env.GITHUB_REF_NAME }}
-        env:
-          token: ${{ secrets.GITHUB_TOKEN }}
