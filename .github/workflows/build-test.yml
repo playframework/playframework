@@ -40,7 +40,7 @@ jobs:
 
   prefetch-for-caching:
     name: Prefetch dependencies and JVMs for caching
-    uses: playframework/.github/.github/workflows/cmd.yml@v4
+    uses: mkurz/.github-play/.github/workflows/cmd.yml@9582a86dacb3f2639d6ee36167945f160f3c76cf
     with:
       cmd: |
         if [ "$CACHE_HIT_COURSIER" = "false" ]; then
@@ -70,7 +70,7 @@ jobs:
       - "extra-vars"
       - "prefetch-for-caching"
       - "gradle-validation"
-    uses: playframework/.github/.github/workflows/cmd.yml@v4
+    uses: mkurz/.github-play/.github/workflows/cmd.yml@9582a86dacb3f2639d6ee36167945f160f3c76cf
     with:
       sbt-cache-namespace: code-style
       cmd: |
@@ -82,14 +82,14 @@ jobs:
   check-binary-compatibility:
     name: Binary Compatibility
     needs: "prefetch-for-caching"
-    uses: playframework/.github/.github/workflows/binary-check.yml@v4
+    uses: mkurz/.github-play/.github/workflows/binary-check.yml@9582a86dacb3f2639d6ee36167945f160f3c76cf
     with:
       sbt-cache-namespace: binary-compatibility
 
   check-code-style-docs:
     name: Code Style Docs
     needs: "prefetch-for-caching"
-    uses: playframework/.github/.github/workflows/cmd.yml@v4
+    uses: mkurz/.github-play/.github/workflows/cmd.yml@9582a86dacb3f2639d6ee36167945f160f3c76cf
     with:
       sbt-cache-namespace: code-style-docs
       cmd: |
@@ -103,7 +103,7 @@ jobs:
       - "check-code-style"
       - "check-binary-compatibility"
       - "check-code-style-docs"
-    uses: playframework/.github/.github/workflows/cmd.yml@v4
+    uses: mkurz/.github-play/.github/workflows/cmd.yml@9582a86dacb3f2639d6ee36167945f160f3c76cf
     with:
       sbt-cache-namespace: api-docs-package-tree
       cmd: >-
@@ -116,7 +116,7 @@ jobs:
       - "check-code-style"
       - "check-binary-compatibility"
       - "check-code-style-docs"
-    uses: playframework/.github/.github/workflows/cmd.yml@v4
+    uses: mkurz/.github-play/.github/workflows/cmd.yml@9582a86dacb3f2639d6ee36167945f160f3c76cf
     with:
       sbt-cache-namespace: publish-local
       java: 25, 21, 17
@@ -127,6 +127,7 @@ jobs:
       cmd: |
         rm -rf ~/.ivy2/local ~/.m2/repository/org/playframework
         sbt "${{needs.extra-vars.outputs.pekko_version_opts}}" "${{needs.extra-vars.outputs.pekko_http_version_opts}}" "crossScalaVersions; crossSbtVersions; +publishLocal; +publishM2"
+        echo "$GITHUB_RUN_ID $MATRIX_JAVA $GITHUB_RUN_ATTEMPT" > "$HOME/.ivy2/local/org.playframework/.ci-producer"
       upload-artifact: play-published-local-jdk{0}
       artifact-paths: |
         .ivy2/local/org.playframework
@@ -140,7 +141,7 @@ jobs:
       - "check-code-style"
       - "check-binary-compatibility"
       - "check-code-style-docs"
-    uses: playframework/.github/.github/workflows/cmd.yml@v4
+    uses: mkurz/.github-play/.github/workflows/cmd.yml@9582a86dacb3f2639d6ee36167945f160f3c76cf
     with:
       fail-fast: false
       sbt-cache-namespace: tests
@@ -167,7 +168,7 @@ jobs:
       - "check-code-style"
       - "check-binary-compatibility"
       - "check-code-style-docs"
-    uses: playframework/.github/.github/workflows/cmd.yml@v4
+    uses: mkurz/.github-play/.github/workflows/cmd.yml@9582a86dacb3f2639d6ee36167945f160f3c76cf
     with:
       fail-fast: false
       sbt-cache-namespace: docs-tests
@@ -187,7 +188,7 @@ jobs:
     needs:
       - "extra-vars"
       - "publish-local"
-    uses: playframework/.github/.github/workflows/cmd.yml@v4
+    uses: mkurz/.github-play/.github/workflows/cmd.yml@9582a86dacb3f2639d6ee36167945f160f3c76cf
     with:
       fail-fast: false
       sbt-cache-namespace: scripted-tests
@@ -206,6 +207,9 @@ jobs:
       # Match each scripted sbt version with the Scala version used to
       # build its plugin variant.
       cmd: >-
+        read -r run jdk attempt < "$HOME/.ivy2/local/org.playframework/.ci-producer";
+        echo "Publication received from run $run JDK $jdk attempt $attempt";
+        test "$run/$jdk" = "$GITHUB_RUN_ID/$MATRIX_JAVA";
         case "$MATRIX_SBT" in
           1.*) export SBT_PLUGIN_SCALA=2.12.x ;;
           *) export SBT_PLUGIN_SCALA=3.9.x ;;
@@ -232,7 +236,7 @@ jobs:
     needs:
       - "extra-vars"
       - "publish-local"
-    uses: playframework/.github/.github/workflows/cmd.yml@v4
+    uses: mkurz/.github-play/.github/workflows/cmd.yml@9582a86dacb3f2639d6ee36167945f160f3c76cf
     with:
       fail-fast: false
       java: 25, 21, 17
@@ -243,6 +247,9 @@ jobs:
           { "java": "${{ github.event_name == 'schedule' || '21' }}" }
         ]
       cmd: |
+        read -r run jdk attempt < "$HOME/.ivy2/local/org.playframework/.ci-producer";
+        echo "Publication received from run $run JDK $jdk attempt $attempt";
+        test "$run/$jdk" = "$GITHUB_RUN_ID/$MATRIX_JAVA";
         sbt savePlayVersion
         cd dev-mode/gradle-plugin
         ./gradlew clean check -x spotlessCheck --no-daemon -Pscala.version="$MATRIX_SCALA"
