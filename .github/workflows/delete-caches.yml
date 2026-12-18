@@ -56,17 +56,27 @@ jobs:
                   return json.load(response)
 
           def pages(path, field, **params):
-              # Don't make decisions from a partial inventory or a truncated search.
-              items = {}
-              page = 1
-              while True:
-                  result = get(path, page=page, per_page=100, **params)
-                  items.update((row["id"], row) for row in result[field])
-                  if len(items) >= result["total_count"]:
-                      return list(items.values())
-                  if len(result[field]) < 100 or (field == "workflow_runs" and page == 10):
-                      raise RuntimeError(f"Incomplete listing for {path}")
-                  page += 1
+              # A Check can change status while GitHub counts and lists runs.
+              # Start over from page one and never act on an incomplete list.
+              for delay in (0, 3, 10):
+                  if delay:
+                      print(f"Incomplete listing for {path}, retrying in {delay}s")
+                      time.sleep(delay)
+                  items = {}
+                  page = 1
+                  while True:
+                      result = get(path, page=page, per_page=100, **params)
+                      if page == 1:
+                          count = result["total_count"]
+                      elif result["total_count"] != count:
+                          break
+                      items.update((row["id"], row) for row in result[field])
+                      if len(items) == count:
+                          return list(items.values())
+                      if len(result[field]) < 100 or (field == "workflow_runs" and page == 10):
+                          break
+                      page += 1
+              raise RuntimeError(f"Incomplete listing for {path}")
 
           def inventory(**params):
               # Restores change last_accessed_at while we paginate. Use creation order.
