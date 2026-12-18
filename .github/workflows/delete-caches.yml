@@ -1,42 +1,192 @@
 name: Delete Caches
+
 on:
+  pull_request_target:
+    types: [closed]
   schedule:
-    - cron: "0 */4 * * *" # Every 4th hour
+    - cron: "23 * * * *" # Catch late uploads and prune superseded caches
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: List eligible caches without deleting them
+        type: boolean
+        default: true
 
 concurrency:
-  # Only run once and cancel other (previous) runs.
   group: delete-caches
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
-  actions: write # this permission is needed to delete cache
+  actions: write
+  pull-requests: read
 
 jobs:
-  delete-public-local-caches:
-    name: Delete unneeded caches
+  delete-caches:
+    name: Delete unused caches
+    # Unmerged PRs get an hour to reopen before the scheduled sweep.
+    if: github.event_name != 'pull_request_target' || github.event.pull_request.merged
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-      - run: |
-          gh cache list --limit 500 --order asc --sort last_accessed_at | grep 'play-published-local' > caches.txt || true
-          echo "Found $(wc -l < caches.txt | xargs) published local cache entries"
-          
-          current_time=$(date -u +%s)
-          expiration_time=$((current_time - 7200)) # 2 hour ago
-          
-          echo "Current time is $(date -d @$current_time)"
-          echo "All entries hadn't been use from $(date -d @$expiration_time) will be delete"
-          
-          while IFS=$'\t' read -r id name size created_at last_accessed_at; do
-            accessedTimestamp=$(date -u -d "$last_accessed_at" +%s)
-            # Uncomment to check on Mac OS 
-            # accessedTimestamp=$(date -j -f "%Y-%m-%dT%H:%M:%SZ" "$last_accessed_at" +%s)
-            if [ "$accessedTimestamp" -lt "$expiration_time" ]; then
-              echo "Delete $id $name ($last_accessed_at)"
-              gh cache delete $id
-            fi
-          done < caches.txt
-          rm -rf caches.txt
+      # No checkout or PR code. Only use the PR number and GitHub's API.
+      - name: Clean up Actions caches
+        shell: python
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry-run }}
+        run: |
+          from collections import defaultdict
+          from datetime import datetime, timedelta, timezone
+          import json
+          import os
+          import re
+          import time
+          from urllib.error import HTTPError
+          from urllib.parse import urlencode
+          from urllib.request import Request, urlopen
+
+          api = f"{os.environ['GITHUB_API_URL']}/repos/{os.environ['GITHUB_REPOSITORY']}"
+          headers = {"Authorization": "Bearer " + os.environ["GH_TOKEN"]}
+          dry_run = os.environ.get("DRY_RUN") != "false"
+          hour = timedelta(hours=1)
+
+          def get(path, **params):
+              url = f"{api}/{path}"
+              if params:
+                  url += "?" + urlencode(params)
+              with urlopen(Request(url, headers=headers), timeout=30) as response:
+                  return json.load(response)
+
+          def pages(path, field, **params):
+              # Don't make decisions from a partial inventory or a truncated search.
+              items = {}
+              page = 1
+              while True:
+                  result = get(path, page=page, per_page=100, **params)
+                  items.update((row["id"], row) for row in result[field])
+                  if len(items) >= result["total_count"]:
+                      return list(items.values())
+                  if len(result[field]) < 100 or (field == "workflow_runs" and page == 10):
+                      raise RuntimeError(f"Incomplete listing for {path}")
+                  page += 1
+
+          def inventory(**params):
+              # Restores change last_accessed_at while we paginate. Use creation order.
+              return pages("actions/caches", "actions_caches", sort="created_at", direction="asc", **params)
+
+          def checks(**params):
+              return pages("actions/workflows/build-test.yml/runs", "workflow_runs", **params)
+
+          def busy(ref, pr):
+              # A fork run can have an empty pull_requests array, even after it starts.
+              for status in ("requested", "waiting", "pending", "queued", "in_progress"):
+                  for run in checks(status=status):
+                      if pr is None:
+                          if run["event"] != "pull_request" and ref == "refs/heads/" + run["head_branch"]:
+                              return True
+                      elif run["event"] == "pull_request":
+                          if (any(p["number"] == pr["number"] for p in run["pull_requests"])
+                                  or run["head_sha"] == pr["head"]["sha"]
+                                  or run["head_branch"] == pr["head"]["ref"]):
+                              return True
+              return False
+
+          def green(pr):
+              head = pr["head"]
+              runs = [r for r in checks(event="pull_request", head_sha=head["sha"])
+                      if r["head_branch"] == head["ref"] and head["repo"] and r["head_repository"]
+                      and r["head_repository"]["id"] == head["repo"]["id"]
+                      and (not r["pull_requests"] or any(p["number"] == pr["number"] for p in r["pull_requests"]))]
+              latest = max(runs, key=lambda r: r["id"], default=None)
+              return latest and latest["status"] == "completed" and latest["conclusion"] == "success"
+
+          def timestamp(value):
+              return datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+          def select(ref, caches, now):
+              match = re.fullmatch(r"refs/pull/([1-9][0-9]*)/merge", ref)
+              pr = get(f"pulls/{match[1]}") if match else None
+              if os.environ["GITHUB_EVENT_NAME"] == "pull_request_target" and not (pr and pr["merged_at"]):
+                  return {}
+              if pr and pr["state"] == "closed":
+                  if pr["merged_at"]:
+                      if not green(pr):
+                          return {}
+                      reason = "merged and green"
+                  elif timestamp(pr["closed_at"]) <= now - hour:
+                      reason = "closed for an hour"
+                  else:
+                      return {}
+                  chosen = {c["id"]: reason for c in caches}
+              else:
+                  if not pr and ref not in ("refs/heads/main", "refs/heads/2.9.x", "refs/heads/3.0.x"):
+                      return {}
+                  chosen = {}
+                  newest = {}
+                  # The two sbt restore prefixes can still select older build hashes.
+                  # Only the run ID and attempt can be discarded when grouping.
+                  for c in sorted(caches, key=lambda c: timestamp(c["created_at"]), reverse=True):
+                      key = c["key"]
+                      idle = max(timestamp(c[k]) for k in ("created_at", "last_accessed_at")) <= now - 2 * hour
+                      sbt = re.fullmatch(r"(sbt-build-v1-Linux-X64-[a-z0-9-]+(?:-[0-9a-f]{64}){3})-[0-9]+-[0-9]+", key)
+                      if sbt:
+                          first = newest.setdefault((c["version"], sbt[1]), timestamp(c["created_at"]))
+                          if idle and timestamp(c["created_at"]) < first:
+                              chosen[c["id"]] = "superseded sbt cache"
+                      # Stable branches still transfer required publications via caches.
+                      elif not pr and idle and re.fullmatch(r"play-published-local-jdk[0-9]+-[0-9a-f]{40}-(?:true|[0-9]+)", key):
+                          chosen[c["id"]] = "idle publication"
+              if chosen and busy(ref, pr):
+                  print(f"Skipping {ref} while Check is active")
+                  return {}
+              return chosen
+
+          def delete(cache_id):
+              req = Request(f"{api}/actions/caches/{cache_id}", headers=headers, method="DELETE")
+              try:
+                  with urlopen(req, timeout=30):
+                      pass
+              except HTTPError as error:
+                  if error.code != 404:  # GitHub may have evicted it already.
+                      raise
+                  return False
+              return True
+
+          def main():
+              only = {}
+              if os.environ["GITHUB_EVENT_NAME"] == "pull_request_target":
+                  only["ref"] = f"refs/pull/{int(os.environ['PR_NUMBER'])}/merge"
+              by_ref = defaultdict(list)
+              for cache in inventory(**only):
+                  if not only or cache["ref"] == only["ref"]:
+                      by_ref[cache["ref"]].append(cache)
+
+              count = size = 0
+              for ref, entries in by_ref.items():
+                  if count and not dry_run:
+                      entries = [c for c in inventory(ref=ref) if c["ref"] == ref]
+                  plan = select(ref, entries, datetime.now(timezone.utc))
+                  sizes = {c["id"]: c["size_in_bytes"] for c in entries}
+                  allowed = plan
+                  for index, (cache_id, reason) in enumerate(plan.items()):
+                      # Recheck long sweeps in case a PR reopens or a rerun starts.
+                      if not dry_run and index and index % 30 == 0:
+                          current = inventory(ref=ref)
+                          allowed = select(ref, [c for c in current if c["ref"] == ref], datetime.now(timezone.utc))
+                          if not allowed:
+                              break
+                      if allowed.get(cache_id) != reason:
+                          continue
+                      if not dry_run:
+                          time.sleep(1)
+                          if not delete(cache_id):
+                              continue
+                      print(f"{'Would delete' if dry_run else 'Deleted'} {cache_id} from {ref} ({reason})")
+                      count += 1
+                      size += sizes[cache_id]
+              with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+                  print(f"{'Would delete' if dry_run else 'Deleted'} {count} caches ({size / 2**20:.1f} MiB).", file=summary)
+
+          main()
 
