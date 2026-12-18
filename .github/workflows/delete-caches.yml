@@ -47,6 +47,8 @@ jobs:
           headers = {"Authorization": "Bearer " + os.environ["GH_TOKEN"]}
           dry_run = os.environ.get("DRY_RUN") != "false"
           hour = timedelta(hours=1)
+          branches = ("refs/heads/main", "refs/heads/2.9.x", "refs/heads/3.0.x")
+          sbt_key = re.compile(r"(sbt-build-v1-Linux-X64-[a-z0-9-]+(?:-[0-9a-f]{64}){3})-[0-9]+-[0-9]+")
 
           def get(path, **params):
               url = f"{api}/{path}"
@@ -111,6 +113,37 @@ jobs:
           def timestamp(value):
               return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
+          # Compare later inventories by cache ID and last access. A different build hash can still
+          # be restored, so these observations never enter the deletion plan.
+          def observe_build_hashes(caches, now):
+              newest = {}
+              seen = set()
+              count = size = 0
+              print("::group::Branch sbt cache observations")
+              for c in sorted(caches, key=lambda c: timestamp(c["created_at"]), reverse=True):
+                  match = sbt_key.fullmatch(c["key"])
+                  if not match or c["ref"] not in branches:
+                      continue
+                  # Keep the JDK, matrix and cache version fixed. Count only the newest copy per build.
+                  prefix, build = match[1].rsplit("-", 1)
+                  group = (c["ref"], c["version"], prefix)
+                  latest = newest.setdefault(group, c)
+                  older = ((group, build) not in seen
+                           and timestamp(c["created_at"]) < timestamp(latest["created_at"])
+                           and last_use(c) <= now - 2 * hour)
+                  seen.add((group, build))
+                  note = f" older build hash (newest ID {latest['id']})" if older else ""
+                  print(f"sbt cache {c['id']} {c['ref']} build={build[:12]} "
+                        f"last_accessed_at={c['last_accessed_at']} bytes={c['size_in_bytes']}{note}")
+                  if older:
+                      count += 1
+                      size += c["size_in_bytes"]
+              print("::endgroup::")
+              return f"Older build hashes (observation only): {count} caches ({size / 2**20:.1f} MiB)."
+
+          def last_use(cache):
+              return max(timestamp(cache[k]) for k in ("created_at", "last_accessed_at"))
+
           def select(ref, caches, now):
               match = re.fullmatch(r"refs/pull/([1-9][0-9]*)/merge", ref)
               pr = get(f"pulls/{match[1]}") if match else None
@@ -131,7 +164,7 @@ jobs:
                       return {}
                   chosen = {c["id"]: reason for c in caches}
               else:
-                  if not pr and ref not in ("refs/heads/main", "refs/heads/2.9.x", "refs/heads/3.0.x"):
+                  if not pr and ref not in branches:
                       return {}
                   chosen = {}
                   newest = {}
@@ -139,14 +172,14 @@ jobs:
                   # Only the run ID and attempt can be discarded when grouping.
                   for c in sorted(caches, key=lambda c: timestamp(c["created_at"]), reverse=True):
                       key = c["key"]
-                      idle = max(timestamp(c[k]) for k in ("created_at", "last_accessed_at")) <= now - 2 * hour
-                      sbt = re.fullmatch(r"(sbt-build-v1-Linux-X64-[a-z0-9-]+(?:-[0-9a-f]{64}){3})-[0-9]+-[0-9]+", key)
+                      idle = now - last_use(c)
+                      sbt = sbt_key.fullmatch(key)
                       if sbt:
                           first = newest.setdefault((c["version"], sbt[1]), timestamp(c["created_at"]))
-                          if idle and timestamp(c["created_at"]) < first:
+                          if idle >= 2 * hour and timestamp(c["created_at"]) < first:
                               chosen[c["id"]] = "superseded sbt cache"
                       # Stable branches still transfer required publications via caches.
-                      elif not pr and idle and re.fullmatch(r"play-published-local-jdk[0-9]+-[0-9a-f]{40}-(?:true|[0-9]+)", key):
+                      elif not pr and idle >= 24 * hour and re.fullmatch(r"play-published-local-jdk[0-9]+-[0-9a-f]{40}-(?:true|[0-9]+)", key):
                           chosen[c["id"]] = "idle publication"
               if chosen and busy(ref, pr):
                   print(f"Skipping {ref} while Check is active")
@@ -165,8 +198,13 @@ jobs:
               return True
 
           def main():
+              caches = inventory()
+              report = []
+              if os.environ["GITHUB_EVENT_NAME"] != "push":
+                  report.append(observe_build_hashes(caches, datetime.now(timezone.utc)))
+
               by_ref = defaultdict(list)
-              for cache in inventory():
+              for cache in caches:
                   by_ref[cache["ref"]].append(cache)
 
               count = size = 0
@@ -192,8 +230,11 @@ jobs:
                       print(f"{'Would delete' if dry_run else 'Deleted'} {cache_id} from {ref} ({reason})")
                       count += 1
                       size += sizes[cache_id]
+              report.append(f"{'Would delete' if dry_run else 'Deleted'} {count} caches ({size / 2**20:.1f} MiB).")
               with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
-                  print(f"{'Would delete' if dry_run else 'Deleted'} {count} caches ({size / 2**20:.1f} MiB).", file=summary)
+                  for line in report:
+                      print(line)
+                      print(f"- {line}", file=summary)
 
           main()
 
