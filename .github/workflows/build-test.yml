@@ -207,12 +207,12 @@ jobs:
       scala: 2.13.x, 3.3.x, 3.9.x, 3.next
       add-dimensions: >-
         {
-          "sbt_test_task": [ "test", "Play-Microbenchmark/jmh:run -i 1 -wi 0 -f 1 -t 1 $JMH_PARAMS -foe=true" ]
+          "sbt_test_task": [ "test", "Play-Microbenchmark/Jmh/run -i 1 -wi 0 -f 1 -t 1 $JMH_PARAMS -foe=true" ]
         }
       exclude: >-
         [
           { "java": "${{ github.event_name == 'schedule' || '21' }}" },
-          { "sbt_test_task": "${{ github.event_name == 'schedule' || 'Play-Microbenchmark/jmh:run -i 1 -wi 0 -f 1 -t 1 $JMH_PARAMS -foe=true' }}" }
+          { "sbt_test_task": "${{ github.event_name == 'schedule' || 'Play-Microbenchmark/Jmh/run -i 1 -wi 0 -f 1 -t 1 $JMH_PARAMS -foe=true' }}" }
         ]
       cmd: >-
         sbt "${{needs.extra-vars.outputs.pekko_version_opts}}" "${{needs.extra-vars.outputs.pekko_http_version_opts}}" "-Dscala.version=$MATRIX_SCALA" "show scalaVersion;" "$(eval "echo $MATRIX_SBT_TEST_TASK")"

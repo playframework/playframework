@@ -30,7 +30,7 @@ class NettyModelConversion_01_ConvertMinimalRequest {
     request = NettyHelpers.nettyRequest(
       method = "GET",
       target = "/",
-      headers = Nil
+      headers = List("Host" -> "localhost")
     )
     result = null
   }

@@ -409,8 +409,9 @@ lazy val PlayMicrobenchmarkProject = PlayCrossBuiltProject("Play-Microbenchmark"
     // we need to put our JMH sources into src/test so they can pick
     // up the integration test files.
     // See: https://github.com/ktoso/sbt-jmh/pull/73#issue-163891528
-    (Jmh / classDirectory)                 := (Test / classDirectory).value,
-    (Jmh / dependencyClasspath)            := (Test / dependencyClasspath).value,
+    // Scan the compiled tests and keep them on the classpath of the generated JMH wrappers.
+    (Jmh / jmhBytecodeDirectory)           := (Test / classDirectory).value,
+    (Jmh / dependencyClasspath)            := (Test / fullClasspath).value,
     (Jmh / generateJmhSourcesAndResources) := Def.uncached {
       (Jmh / generateJmhSourcesAndResources).dependsOn(Test / compile).value
     },
