@@ -27,16 +27,74 @@ jobs:
       pekko_http_version_opts: ${{ steps.pekko-snapshots.outputs.pekko_http_opts }}
     steps:
       - id: pekko-snapshots
+        shell: python
         run: |
-          if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
-            PEKKO_VERSION=$(curl -s https://repository.apache.org/content/repositories/snapshots/org/apache/pekko/pekko-actor_2.13/ | grep -oEi '2\.0\.[0-9]+\-[RCM0-9]+\+[0-9]+-[0-9a-f]{8}-SNAPSHOT' | sort -V | tail -n 1)
-            PEKKO_HTTP_VERSION=$(curl -s https://repository.apache.org/content/repositories/snapshots/org/apache/pekko/pekko-http-core_2.13/ | grep -oEi '2\.0\.[0-9]+\-[RCM0-9]+\+[0-9]+-[0-9a-f]{8}-SNAPSHOT' | sort -V | tail -n 1)
-            echo "pekko_opts=-Dpekko.version=$PEKKO_VERSION" >> $GITHUB_OUTPUT
-            echo "pekko_http_opts=-Dpekko.http.version=$PEKKO_HTTP_VERSION" >> $GITHUB_OUTPUT
-          else
-            echo "pekko_opts=" >> $GITHUB_OUTPUT
-            echo "pekko_http_opts=" >> $GITHUB_OUTPUT
-          fi
+          import os
+          import re
+          import subprocess
+          import tempfile
+          import xml.etree.ElementTree as ET
+
+          PEKKO_MAJOR = 2
+
+          def report(message, warning=False):
+              print(("::warning::" if warning else "") + message)
+              with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+                  print(("- **Warning** " if warning else "- ") + message, file=summary)
+
+          # Pekko publishes both milestone builds (2.1.0-M0+...) and builds after a release (2.0.1+...).
+          snapshot = re.compile(r"([0-9]+)\.([0-9]+)\.([0-9]+)(?:-M([0-9]+))?(?:-RC([0-9]+))?\+([0-9]+)-[0-9a-f]{8,40}-SNAPSHOT")
+
+          def versions(module, scala):
+              url = f"https://repository.apache.org/content/repositories/snapshots/org/apache/pekko/{module}_{scala}/maven-metadata.xml"
+              with tempfile.NamedTemporaryFile() as metadata:
+                  result = subprocess.run([
+                      "curl", "-fsSL", "--retry", "2", "--retry-connrefused", "--retry-max-time", "60",
+                      "--max-time", "30", "--output", metadata.name, "--write-out", "%{http_code}", url
+                  ], stdout=subprocess.PIPE, text=True)
+                  status = result.stdout
+                  # Only fall back on transport failures, timeouts, rate limits and server errors.
+                  if result.returncode in (5, 6, 7, 16, 18, 28, 35, 52, 55, 56, 92) or (
+                      result.returncode == 22 and (status in ("408", "429") or status.startswith("5"))
+                  ):
+                      raise ConnectionError(f"Cannot fetch {module}_{scala} metadata (HTTP {status}, curl {result.returncode})")
+                  result.check_returncode()
+                  xml = ET.parse(metadata)
+              return {v.text for v in xml.findall("./versioning/versions/version")
+                      if snapshot.fullmatch(v.text or "")}
+
+          def version_key(version):
+              major, minor, patch, milestone, rc, commits = snapshot.fullmatch(version).groups()
+              # Compare numbers numerically. A final version sorts above its milestones and release candidates.
+              return (int(major), int(minor), int(patch), milestone is None, int(milestone or 0),
+                      rc is None, int(rc or 0), int(commits), version)
+
+          def latest(module):
+              # Publication of the two Scala variants can finish at different times.
+              common = versions(module, "2.13") & versions(module, "3")
+              ordered = sorted(common, key=version_key, reverse=True)
+              if ordered and version_key(ordered[0])[0] > PEKKO_MAJOR:
+                  report(f"{module} {ordered[0]} is available for both Scala versions. Review the nightly {PEKKO_MAJOR}.x restriction.", warning=True)
+              for version in ordered:
+                  if version.startswith(f"{PEKKO_MAJOR}."):
+                      return version
+              raise SystemExit(f"No common Pekko {PEKKO_MAJOR}.x snapshot for {module} on Scala 2.13 and 3")
+
+          pekko = http = ""
+          # Stable branches cut from main must keep the Pekko versions defined by the build.
+          if os.environ["GITHUB_EVENT_NAME"] == "schedule" and os.environ.get("GITHUB_REF") == "refs/heads/main":
+              try:
+                  actor_version = latest("pekko-actor")
+                  http_version = latest("pekko-http-core")
+              except ConnectionError as error:
+                  report(f"{error}. Using the build's versions of both Pekko and Pekko HTTP.", warning=True)
+              else:
+                  report(f"Using Pekko {actor_version} and Pekko HTTP {http_version}")
+                  pekko = "-Dpekko.version=" + actor_version
+                  http = "-Dpekko.http.version=" + http_version
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print(f"pekko_opts={pekko}", file=output)
+              print(f"pekko_http_opts={http}", file=output)
 
   prefetch-for-caching:
     name: Prefetch dependencies and JVMs for caching
