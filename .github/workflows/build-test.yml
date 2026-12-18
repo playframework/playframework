@@ -8,11 +8,11 @@ on:
       - main # Check branch after merge
 
   schedule:
-    - cron: "0 4 * * *" # Nightly build (@daily)
+    - cron: "17 3 * * *" # Nightly build at 03:17 UTC
 
 concurrency:
-  # Only run once for latest commit per ref and cancel other (previous) runs.
-  group: ci-${{ github.ref }}
+  # A push to main must not cancel the nightly (or vice versa).
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -301,7 +301,15 @@ jobs:
           { "java": "${{ github.event_name == 'schedule' || '21' }}" }
         ]
       cmd: |
-        sbt savePlayVersion
+        sbt "${{needs.extra-vars.outputs.pekko_version_opts}}" "${{needs.extra-vars.outputs.pekko_http_version_opts}}" savePlayVersion
+        # A mismatched version can silently resolve a published snapshot instead of the local build.
+        version=$(sed -n 's/^play\.version=//p' version.properties)
+        for module in play-run-support play-routes-compiler_2.13; do
+          if [[ ! -f "$HOME/.m2/repository/org/playframework/$module/$version/$module-$version.jar" ]]; then
+            echo "::error::Missing local publication for $module $version"
+            exit 1
+          fi
+        done
         cd dev-mode/gradle-plugin
         ./gradlew clean check -x spotlessCheck --no-daemon -Pscala.version="$MATRIX_SCALA"
       gradle-build-root: dev-mode/gradle-plugin
