@@ -60,9 +60,10 @@ class PlayRunPluginTest {
     scalaLib.getPluginManager().apply("scala");
 
     Project kotlinLib = ProjectBuilder.builder().withParent(project).withName("kotlin-lib").build();
+    // Avoid downloading kotlin-stdlib just to check the output directories.
+    kotlinLib.getExtensions().getExtraProperties().set("kotlin.stdlib.default.dependency", "false");
     kotlinLib.getPluginManager().apply("org.jetbrains.kotlin.jvm");
 
-    project.getRepositories().add(project.getRepositories().mavenCentral());
     project.getDependencies().add("implementation", javaLib);
     project.getDependencies().add("implementation", scalaLib);
     project.getDependencies().add("implementation", kotlinLib);
