@@ -184,7 +184,12 @@ jobs:
         ]
       cmd: |
         rm -rf ~/.ivy2/local ~/.m2/repository/org/playframework
-        sbt "${{needs.extra-vars.outputs.pekko_version_opts}}" "${{needs.extra-vars.outputs.pekko_http_version_opts}}" "crossScalaVersions; crossSbtVersions; +publishLocal; +publishM2"
+        settings=""
+        if [[ "$GITHUB_EVENT_NAME" != schedule ]]; then
+          settings="set Global / packageDoc / publishArtifact := false; "
+          settings+="set Global / packageSrc / publishArtifact := false; "
+        fi
+        sbt "${{needs.extra-vars.outputs.pekko_version_opts}}" "${{needs.extra-vars.outputs.pekko_http_version_opts}}" "${settings}crossScalaVersions; crossSbtVersions; +publishLocal; +publishM2"
       upload-artifact: play-published-local-jdk{0}
       artifact-paths: |
         .ivy2/local/org.playframework
@@ -236,8 +241,13 @@ jobs:
         [
           { "java": "${{ github.event_name == 'schedule' || '21' }}" }
         ]
-      cmd: >-
-        cd documentation && sbt "${{needs.extra-vars.outputs.pekko_version_opts}}" "${{needs.extra-vars.outputs.pekko_http_version_opts}}" "-Dscala.version=$MATRIX_SCALA" "show scalaVersion;" test
+      cmd: |
+        cd documentation
+        settings=""
+        if [[ "$GITHUB_EVENT_NAME" != schedule ]]; then
+          settings="set Global / packageDoc / publishArtifact := false; "
+        fi
+        sbt "${{needs.extra-vars.outputs.pekko_version_opts}}" "${{needs.extra-vars.outputs.pekko_http_version_opts}}" "-Dscala.version=$MATRIX_SCALA" "${settings}show scalaVersion; test"
 
   scripted-tests:
     name: Scripted Tests
