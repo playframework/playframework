@@ -9,6 +9,7 @@ on:
 
   schedule:
     - cron: "17 3 * * *" # Nightly build at 03:17 UTC
+    - cron: "55 19 18 12 *" # Temporary nightly verification on 2026-12-18 at 19:55 UTC
 
 concurrency:
   # A push to main must not cancel the nightly (or vice versa).
