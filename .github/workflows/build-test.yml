@@ -8,7 +8,7 @@ on:
       - main # Check branch after merge
 
   schedule:
-    - cron: "0 4 * * *" # Nightly build (@daily)
+    - cron: "17 3 * * *" # Nightly build at 03:17 UTC
 
 concurrency:
   # A push to main must not cancel the nightly (or vice versa).
