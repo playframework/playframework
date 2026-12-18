@@ -1,8 +1,8 @@
 name: Delete Caches
 
 on:
-  pull_request_target:
-    types: [closed]
+  push:
+    branches: [main]
   schedule:
     - cron: "23 * * * *" # Catch late uploads and prune superseded caches
   workflow_dispatch:
@@ -23,17 +23,14 @@ permissions:
 jobs:
   delete-caches:
     name: Delete unused caches
-    # Unmerged PRs get an hour to reopen before the scheduled sweep.
-    if: github.event_name != 'pull_request_target' || github.event.pull_request.merged
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      # No checkout or PR code. Only use the PR number and GitHub's API.
+      # Use only GitHub's API. Never check out PR code.
       - name: Clean up Actions caches
         shell: python
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry-run }}
         run: |
           from collections import defaultdict
@@ -107,8 +104,12 @@ jobs:
           def select(ref, caches, now):
               match = re.fullmatch(r"refs/pull/([1-9][0-9]*)/merge", ref)
               pr = get(f"pulls/{match[1]}") if match else None
-              if os.environ["GITHUB_EVENT_NAME"] == "pull_request_target" and not (pr and pr["merged_at"]):
-                  return {}
+              if os.environ["GITHUB_EVENT_NAME"] == "push":
+                  # Only clean the PR merged by this push. The hourly sweep handles other refs.
+                  if (not pr or pr["state"] != "closed" or not pr["merged_at"]
+                          or pr["base"]["ref"] != os.environ["GITHUB_REF_NAME"]
+                          or pr["merge_commit_sha"] != os.environ["GITHUB_SHA"]):
+                      return {}
               if pr and pr["state"] == "closed":
                   if pr["merged_at"]:
                       if not green(pr):
@@ -154,13 +155,9 @@ jobs:
               return True
 
           def main():
-              only = {}
-              if os.environ["GITHUB_EVENT_NAME"] == "pull_request_target":
-                  only["ref"] = f"refs/pull/{int(os.environ['PR_NUMBER'])}/merge"
               by_ref = defaultdict(list)
-              for cache in inventory(**only):
-                  if not only or cache["ref"] == only["ref"]:
-                      by_ref[cache["ref"]].append(cache)
+              for cache in inventory():
+                  by_ref[cache["ref"]].append(cache)
 
               count = size = 0
               for ref, entries in by_ref.items():
