@@ -5,6 +5,7 @@ import java.time.Duration
 import java.util.Base64
 import java.util.Properties
 import kotlin.text.Charsets.UTF_8
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 
 plugins {
     `kotlin-dsl`
@@ -70,6 +71,7 @@ testing {
             targets {
                 all {
                     testTask.configure {
+                        testLogging.exceptionFormat = TestExceptionFormat.FULL
                         systemProperty("play.version", playVersion)
                         project.findProperty("scala.version")?.let { scalaVersion ->
                             val components = (scalaVersion as String).split('.')
