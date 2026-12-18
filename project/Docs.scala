@@ -75,7 +75,6 @@ object Docs {
     ivyConfigurations += Webjars,
     extractWebjars := extractWebjarContents.value,
     (Compile / packageBin / mappings) ++= {
-      val apiBase   = apiDocs.value
       val webjars   = extractWebjars.value
       val converter = fileConverter.value
       // Include documentation and API docs in main binary JAR
@@ -84,7 +83,13 @@ object Docs {
       val filtered    = raw.filter(_.getName != ".DS_Store")
       val docMappings = filtered.get().pair(rebase(docBase, "play/docs/content/"))
 
-      val apiDocMappings = (apiBase ** "*").get().pair(rebase(apiBase, "play/docs/content/api"))
+      val apiDocMappings = Def.taskDyn {
+        if ((packageDoc / publishArtifact).value) Def.task {
+          val apiBase = apiDocs.value
+          (apiBase ** "*").get().pair(rebase(apiBase, "play/docs/content/api"))
+        }
+        else Def.task(Seq.empty[(File, String)])
+      }.value
 
       // The play version is added so that resource paths are versioned
       val webjarMappings = webjars.allPaths.pair(rebase(webjars, "play/docs/content/webjars/" + version.value))
@@ -132,10 +137,8 @@ object Docs {
   // This is a specialized task that does not replace "sbt doc" but packages all the doc at once.
   def apiDocsTask = Def.taskDyn {
     val apiDocsDir = Docs.apiDocsDir.value
-    if ((packageDoc / publishArtifact).value) {
-      genApiScaladocs.value
-      genApiJavadocs.value
-    }
+    genApiScaladocs.value
+    genApiJavadocs.value
     fixJavadocLinks(apiDocsDir)
     Def.task(apiDocsDir)
   }

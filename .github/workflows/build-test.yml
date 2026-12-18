@@ -130,7 +130,8 @@ jobs:
       - "gradle-validation"
     uses: playframework/.github/.github/workflows/cmd.yml@v4
     with:
-      sbt-cache-namespace: code-style
+      # Keep nightly Pekko builds out of the caches used by regular checks.
+      sbt-cache-namespace: ${{ github.event_name != 'schedule' && 'code-style-v2' || '' }}
       cmd: |
         sbt "${{needs.extra-vars.outputs.pekko_version_opts}}" "${{needs.extra-vars.outputs.pekko_http_version_opts}}" "savePlayVersion; validateCode"
         cd dev-mode/gradle-plugin
@@ -163,7 +164,7 @@ jobs:
       - "check-code-style-docs"
     uses: playframework/.github/.github/workflows/cmd.yml@v4
     with:
-      sbt-cache-namespace: api-docs-package-tree
+      sbt-cache-namespace: ${{ github.event_name != 'schedule' && 'api-docs-package-tree-v2' || '' }}
       cmd: >-
         sbt "${{needs.extra-vars.outputs.pekko_version_opts}}" "${{needs.extra-vars.outputs.pekko_http_version_opts}}" +Play-Docs/checkApiDocsPackageTree
 
@@ -176,7 +177,7 @@ jobs:
       - "check-code-style-docs"
     uses: playframework/.github/.github/workflows/cmd.yml@v4
     with:
-      sbt-cache-namespace: publish-local
+      sbt-cache-namespace: ${{ github.event_name != 'schedule' && 'publish-local-v2' || '' }}
       java: 25, 21, 17
       exclude: >-
         [
@@ -184,7 +185,12 @@ jobs:
         ]
       cmd: |
         rm -rf ~/.ivy2/local ~/.m2/repository/org/playframework
-        sbt "${{needs.extra-vars.outputs.pekko_version_opts}}" "${{needs.extra-vars.outputs.pekko_http_version_opts}}" "crossScalaVersions; crossSbtVersions; +publishLocal; +publishM2"
+        settings=""
+        if [[ "$GITHUB_EVENT_NAME" != schedule ]]; then
+          settings="set Global / packageDoc / publishArtifact := false; "
+          settings+="set Global / packageSrc / publishArtifact := false; "
+        fi
+        sbt "${{needs.extra-vars.outputs.pekko_version_opts}}" "${{needs.extra-vars.outputs.pekko_http_version_opts}}" "${settings}crossScalaVersions; crossSbtVersions; +publishLocal; +publishM2"
       upload-artifact: play-published-local-jdk{0}
       artifact-paths: |
         .ivy2/local/org.playframework
@@ -201,7 +207,7 @@ jobs:
     uses: playframework/.github/.github/workflows/cmd.yml@v4
     with:
       fail-fast: false
-      sbt-cache-namespace: tests
+      sbt-cache-namespace: ${{ github.event_name != 'schedule' && 'tests-v2' || '' }}
       java: 25, 21, 17
       # Symbolic lanes resolve to exact versions in project/Versions.scala.
       scala: 2.13.x, 3.3.x, 3.9.x, 3.next
@@ -228,7 +234,7 @@ jobs:
     uses: playframework/.github/.github/workflows/cmd.yml@v4
     with:
       fail-fast: false
-      sbt-cache-namespace: docs-tests
+      sbt-cache-namespace: ${{ github.event_name != 'schedule' && 'docs-tests-v2' || '' }}
       java: 25, 21, 17
       # Symbolic lanes resolve to exact versions in project/Versions.scala.
       scala: 2.13.x, 3.3.x, 3.9.x, 3.next
@@ -236,8 +242,13 @@ jobs:
         [
           { "java": "${{ github.event_name == 'schedule' || '21' }}" }
         ]
-      cmd: >-
-        cd documentation && sbt "${{needs.extra-vars.outputs.pekko_version_opts}}" "${{needs.extra-vars.outputs.pekko_http_version_opts}}" "-Dscala.version=$MATRIX_SCALA" "show scalaVersion;" test
+      cmd: |
+        cd documentation
+        settings=""
+        if [[ "$GITHUB_EVENT_NAME" != schedule ]]; then
+          settings="set Global / packageDoc / publishArtifact := false; "
+        fi
+        sbt "${{needs.extra-vars.outputs.pekko_version_opts}}" "${{needs.extra-vars.outputs.pekko_http_version_opts}}" "-Dscala.version=$MATRIX_SCALA" "${settings}show scalaVersion; test"
 
   scripted-tests:
     name: Scripted Tests
@@ -248,7 +259,7 @@ jobs:
     uses: playframework/.github/.github/workflows/cmd.yml@v4
     with:
       fail-fast: false
-      sbt-cache-namespace: scripted-tests
+      sbt-cache-namespace: ${{ github.event_name != 'schedule' && 'scripted-tests-v2' || '' }}
       java: 25, 21, 17
       # Scripted tests consume locally published 2.13/3.3 artifacts with each supported compiler line.
       scala: 2.13.x, 3.3.x, 3.9.x, 3.next
