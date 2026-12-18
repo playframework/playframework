@@ -248,7 +248,7 @@ object Dependencies {
   // Must be the Selenium version selenide-core brings, see selenium-api below
   val seleniumVersion = "4.54.0"
   // HtmlUnitDriver is not part of Selenium/Selenide, but it is still the default browser of Play's TestBrowser.
-  val htmlunitDriverVersion = "4.54.0"
+  val htmlunitDriverVersion = "4.55.0"
 
   // The dependencies of Play's test browser (TestBrowser, WithBrowser). play-test and play-specs2 only declare them as
   // optional, so applications get them only by adding play-test-browser, which depends on them.
