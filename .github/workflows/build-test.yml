@@ -95,8 +95,8 @@ jobs:
       cmd: |
         rm -rf ~/.ivy2/local
         sbt "${{needs.extra-vars.outputs.akka_version_opts}}" "${{needs.extra-vars.outputs.akka_http_version_opts}}" crossScalaVersions crossSbtVersions +publishLocal
-      cache-path: ~/.ivy2/local/com.typesafe.play
-      cache-key: play-published-local-jdk{0}-${{ github.sha }}-${{ github.event_name != 'schedule' || github.run_id }}
+      upload-artifact: play-published-local-jdk{0}
+      artifact-paths: .ivy2/local/com.typesafe.play
 
   tests:
     name: Tests
@@ -150,11 +150,12 @@ jobs:
           { "java": "${{ github.event_name == 'schedule' || '17' }}" },
           { "java": "${{ github.event_name == 'schedule' || '21' }}" }
         ]
+      # Publish Local builds the API docs for both Scala versions. Code Style Docs validates links.
       cmd: >-
         if [ "$MATRIX_SCALA" = "3.x" ]; then
           export PLAY_SCALA3_TESTS="-Dscala3Tests=true"
         fi;
-        cd documentation && sbt "${{needs.extra-vars.outputs.akka_version_opts}}" "${{needs.extra-vars.outputs.akka_http_version_opts}}" $PLAY_SCALA3_TESTS ++$MATRIX_SCALA test
+        cd documentation && sbt "${{needs.extra-vars.outputs.akka_version_opts}}" "${{needs.extra-vars.outputs.akka_http_version_opts}}" $PLAY_SCALA3_TESTS ++$MATRIX_SCALA "set Global / packageDoc / publishArtifact := false" test
 
   scripted-tests:
     name: Scripted Tests
@@ -191,8 +192,8 @@ jobs:
           disableIncompatibleScriptedTests;
           scripted play-sbt-plugin/$MATRIX_SBT_STEPS
         "
-      cache-path: ~/.ivy2/local/com.typesafe.play
-      cache-key: play-published-local-jdk{0}-${{ github.sha }}-${{ github.event_name != 'schedule' || github.run_id }}
+      download-artifact: play-published-local-jdk{0}
+      artifact-paths: .ivy2/local/com.typesafe.play
 
   finish:
     name: Finish
