@@ -146,8 +146,9 @@ jobs:
           { "java": "${{ github.event_name == 'schedule' || '17' }}" },
           { "java": "${{ github.event_name == 'schedule' || '21' }}" }
         ]
+      # Publish Local builds the API docs for both Scala versions. Code Style Docs validates links.
       cmd: >-
-        cd documentation && sbt "${{needs.extra-vars.outputs.pekko_version_opts}}" "${{needs.extra-vars.outputs.pekko_http_version_opts}}" ++$MATRIX_SCALA test
+        cd documentation && sbt "${{needs.extra-vars.outputs.pekko_version_opts}}" "${{needs.extra-vars.outputs.pekko_http_version_opts}}" ++$MATRIX_SCALA "set Global / packageDoc / publishArtifact := false" test
 
   scripted-tests:
     name: Scripted Tests
