@@ -178,9 +178,6 @@ jobs:
                           first = newest.setdefault((c["version"], sbt[1]), timestamp(c["created_at"]))
                           if idle >= 2 * hour and timestamp(c["created_at"]) < first:
                               chosen[c["id"]] = "superseded sbt cache"
-                      # Stable branches still transfer required publications via caches.
-                      elif not pr and idle >= 24 * hour and re.fullmatch(r"play-published-local-jdk[0-9]+-[0-9a-f]{40}-(?:true|[0-9]+)", key):
-                          chosen[c["id"]] = "idle publication"
               if chosen and busy(ref, pr):
                   print(f"Skipping {ref} while Check is active")
                   return {}
