@@ -75,6 +75,8 @@ To use this router in an actual application:
 
 @[routers](code/CompileTimeDependencyInjection.scala)
 
+Use selective Play imports in the application loader rather than `import play.api._`. The wildcard can bring `play.api.controllers` into scope, causing `controllers.Application` and `controllers.AssetsComponents` to resolve to the wrong package in a real project. If that happens, remove the wildcard and import your application's controller and generated router types explicitly.
+
 ## Using other components
 
 As described before, Play provides a number of helper traits for wiring in other components.  For example, if you wanted to use the messages module, you can mix in [I18nComponents](api/scala/play/api/i18n/I18nComponents.html) into your components cake, like so:
