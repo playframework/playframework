@@ -131,7 +131,8 @@ jobs:
     uses: playframework/.github/.github/workflows/cmd.yml@v4
     with:
       # Keep nightly Pekko builds out of the caches used by regular checks.
-      sbt-cache-namespace: ${{ github.event_name != 'schedule' && 'code-style-v2' || '' }}
+      sbt-cache-namespace: code-style-v2
+      sbt-cache-enabled: ${{ github.event_name != 'schedule' }}
       cmd: |
         sbt "${{needs.extra-vars.outputs.pekko_version_opts}}" "${{needs.extra-vars.outputs.pekko_http_version_opts}}" "savePlayVersion; validateCode"
         cd dev-mode/gradle-plugin
@@ -164,7 +165,8 @@ jobs:
       - "check-code-style-docs"
     uses: playframework/.github/.github/workflows/cmd.yml@v4
     with:
-      sbt-cache-namespace: ${{ github.event_name != 'schedule' && 'api-docs-package-tree-v2' || '' }}
+      sbt-cache-namespace: api-docs-package-tree-v2
+      sbt-cache-enabled: ${{ github.event_name != 'schedule' }}
       cmd: >-
         sbt "${{needs.extra-vars.outputs.pekko_version_opts}}" "${{needs.extra-vars.outputs.pekko_http_version_opts}}" +Play-Docs/checkApiDocsPackageTree
 
@@ -177,7 +179,8 @@ jobs:
       - "check-code-style-docs"
     uses: playframework/.github/.github/workflows/cmd.yml@v4
     with:
-      sbt-cache-namespace: ${{ github.event_name != 'schedule' && 'publish-local-v2' || '' }}
+      sbt-cache-namespace: publish-local-v2
+      sbt-cache-enabled: ${{ github.event_name != 'schedule' }}
       java: 25, 21, 17
       exclude: >-
         [
@@ -207,7 +210,8 @@ jobs:
     uses: playframework/.github/.github/workflows/cmd.yml@v4
     with:
       fail-fast: false
-      sbt-cache-namespace: ${{ github.event_name != 'schedule' && 'tests-v2' || '' }}
+      sbt-cache-namespace: tests-v2
+      sbt-cache-enabled: ${{ github.event_name != 'schedule' }}
       java: 25, 21, 17
       # Symbolic lanes resolve to exact versions in project/Versions.scala.
       scala: 2.13.x, 3.3.x, 3.9.x, 3.next
@@ -234,7 +238,8 @@ jobs:
     uses: playframework/.github/.github/workflows/cmd.yml@v4
     with:
       fail-fast: false
-      sbt-cache-namespace: ${{ github.event_name != 'schedule' && 'docs-tests-v2' || '' }}
+      sbt-cache-namespace: docs-tests-v2
+      sbt-cache-enabled: ${{ github.event_name != 'schedule' }}
       java: 25, 21, 17
       # Symbolic lanes resolve to exact versions in project/Versions.scala.
       scala: 2.13.x, 3.3.x, 3.9.x, 3.next
@@ -259,7 +264,8 @@ jobs:
     uses: playframework/.github/.github/workflows/cmd.yml@v4
     with:
       fail-fast: false
-      sbt-cache-namespace: ${{ github.event_name != 'schedule' && 'scripted-tests-v2' || '' }}
+      sbt-cache-namespace: scripted-tests-v2
+      sbt-cache-enabled: ${{ github.event_name != 'schedule' }}
       java: 25, 21, 17
       # Scripted tests consume locally published 2.13/3.3 artifacts with each supported compiler line.
       scala: 2.13.x, 3.3.x, 3.9.x, 3.next
