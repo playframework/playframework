@@ -194,6 +194,12 @@ Short description: A plugin for sbt that uses sbt-web to compile Svelte componen
 * **Documentation:** <https://github.com/zengularity/benji/tree/master/examples>
 * **Short description:** A reactive module for the Benji library, providing an Object storage DSL (AWS/Ceph S3, Google Cloud Storage).
 
+### Paymos (Scala)
+
+* **Website:** <https://github.com/Paymos-labs/play-paymos>
+* **Documentation:** <https://paymos.io/docs/webhooks/verify>
+* **Short description:** Play Framework 3.0 Scala 3 module for Paymos HMAC-SHA256 webhook verification (`X-Webhook-Signature` with dual-secret rotation), bounded raw-body parsing, replay protection, and RFC 9457 `ProblemDetails`.
+
 ### Jinbe (Scala)
 
 * **Website:** <https://github.com/cchantep/jinbe>
