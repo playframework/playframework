@@ -26,8 +26,6 @@ jobs:
     name: Publish / Artifacts (Stable Release)
     if: github.ref_type == 'tag' # Releases
     uses: playframework/.github/.github/workflows/publish.yml@v4
-    with:
-      extra-coursier-cache-key: "publish"
     secrets: inherit
 
   publish-release-gradle:
