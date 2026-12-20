@@ -14,15 +14,15 @@ TBD
 
 ### sbt upgrade
 
-Play 3.1 supports sbt 1.13.2 or newer in the sbt 1.x family, and sbt 2.1.2 or newer. To update, change your `project/build.properties` so that it reads:
+Play 3.1 supports sbt 2.1.3 or newer on the 2.x line and sbt 1.13.2 or newer on the 1.x line. Set the sbt version in `project/build.properties`.
 
 ```properties
-sbt.version=2.1.2
+sbt.version=2.1.3
 ```
 
 To stay on sbt 1, use `sbt.version=1.13.2` instead. Check the release notes for sbt's [releases](https://github.com/sbt/sbt/releases) for details.
 
-With older sbt versions, `~run` started from an sbt client (`sbt --client`, the default in sbt 2) does not stop the development server when the watch ends.
+With some older sbt versions, `~run` started from an sbt client (`sbt --client`, the default in sbt 2) can leave the development server running when the watch ends.
 
 ### Minimum required Java and sbt version
 
