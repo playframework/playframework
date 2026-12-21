@@ -38,7 +38,7 @@ lazy val main = Project("Play-Documentation", file("."))
     version     := PlayVersion.current,
     libraryDependencies ++= Seq(
       "com.typesafe"   % "config"       % "1.4.10"  % Test,
-      "com.h2database" % "h2"           % "2.5.252" % Test,
+      "com.h2database" % "h2"           % "2.6.260" % Test,
       "org.mockito"    % "mockito-core" % "5.25.0"  % Test,
       "org.assertj"    % "assertj-core" % "3.27.7"  % Test,
       // Compile the Hibernate ORM 8 examples against the provider's required Jakarta Persistence API.
