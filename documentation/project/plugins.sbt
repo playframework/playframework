@@ -19,7 +19,7 @@ addSbtPlugin("org.scalameta"  % "sbt-scalafmt"       % "2.6.2")
 
 // Required for Tutorial
 addSbtPlugin(
-  "org.playframework.twirl" % "sbt-twirl" % "2.1.0-M9+211-847b0b10-SNAPSHOT" // sync with project/plugins.sbt
+  "org.playframework.twirl" % "sbt-twirl" % "2.1.0-M9+213-1cdefaf4-SNAPSHOT" // sync with project/plugins.sbt
 )
 
 // Required for IDE docs
