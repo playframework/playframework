@@ -10,7 +10,7 @@ lazy val root = (project in file("."))
       guice,
       jdbc,
       evolutions,
-      "com.h2database" % "h2" % "2.5.252",
+      "com.h2database" % "h2" % "2.6.260",
     )
   )
 
