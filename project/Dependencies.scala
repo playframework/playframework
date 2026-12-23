@@ -244,7 +244,7 @@ object Dependencies {
     "org.apache.pekko" %% "pekko-cluster-sharding-typed" % pekkoVersion
   )
 
-  val selenideVersion = "7.19.3"
+  val selenideVersion = "7.19.4"
   // Must be the Selenium version selenide-core brings, see selenium-api below
   val seleniumVersion = "4.54.0"
   // HtmlUnitDriver is not part of Selenium/Selenide, but it is still the default browser of Play's TestBrowser.
