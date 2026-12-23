@@ -217,7 +217,7 @@ object Dependencies {
     )
   }
 
-  val playFileWatch = "org.playframework" %% "play-file-watch" % "2.0.1"
+  val playFileWatch = "org.playframework" %% "play-file-watch" % "2.0.2"
 
   def runSupportDependencies(sbtVersion: String): Seq[ModuleID] = {
     Seq(playFileWatch, logback % Test) ++ specs2Deps.map(_ % Test)
