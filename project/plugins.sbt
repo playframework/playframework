@@ -16,7 +16,7 @@ val scalafmt           = "2.6.2"
 
 // Keep the version in the dependency so Scala Steward updates it together with documentation/project/plugins.sbt.
 val sbtTwirl: ModuleID = {
-  val plugin = "org.playframework.twirl" % "sbt-twirl" % "2.1.0-M9+213-1cdefaf4-SNAPSHOT"
+  val plugin = "org.playframework.twirl" % "sbt-twirl" % "2.1.0-M9+225-5562d03a-SNAPSHOT"
   plugin.withRevision(sys.props.getOrElse("twirl.version", plugin.revision))
 }
 
