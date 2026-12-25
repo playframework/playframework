@@ -100,11 +100,13 @@ Using this file, you can stop your application using the `kill` command, for exa
 $ kill $(cat /var/run/play.pid)
 ```
 
-To prevent Play from creating it's own PID, you can set the path to `/dev/null` in your `application.conf` file:
+To disable PID file creation, set the path to `/dev/null` in your `application.conf` file:
 
 ```
 pidfile.path = "/dev/null"
 ```
+
+See [[Running in Docker|Deploying#Running-in-Docker]] to disable the PID file at container startup.
 
 ### Using environment variables
 
