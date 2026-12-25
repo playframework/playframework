@@ -147,22 +147,29 @@ Anything included in your project's `dist` directory will be included in the dis
 
 ## Play PID Configuration
 
-Play manages its own PID, which is described in the [[Production configuration|ProductionConfiguration]].
+By default, Play writes the process ID (PID) to `RUNNING_PID` in the application directory at startup. See [[Production configuration|ProductionConfiguration#Changing-the-path-of-RUNNING_PID]] for how to change the path.
 
-Since Play uses a separate pidfile, we have to provide it with a proper path, which is `packageName.value` here.  The name of the pid file must be `play.pid`.  In order to tell the startup script where to place the PID file, put a file `application.ini` inside the `dist/conf` folder and add the following content:
+### Running in Docker
+
+If the application directory is read-only or the container user cannot write to it, Play cannot create `RUNNING_PID` and the server fails to start. A PID file left behind after an unclean shutdown can also prevent the same container from restarting.
+
+If Docker manages the process and you do not need a PID file, pass `-Dpidfile.path=/dev/null` to the Play startup script. For example, if your image uses that script as its entrypoint:
 
 ```bash
-s"-Dpidfile.path=/var/run/${packageName.value}/play.pid",
-# Add all other startup settings here, too
+docker run my-app -Dpidfile.path=/dev/null
+```
+
+Play treats `/dev/null` as a special value and skips creating the file. If you need a PID file, choose a writable directory that exists inside the container and is cleared on restart.
+
+### Running as a system service
+
+If your service script expects `/var/run/my-app/play.pid`, add the following line to `dist/conf/application.ini` before building the distribution. Replace `my-app` with your package name and make sure the service user can write to the directory.
+
+```
+-Dpidfile.path=/var/run/my-app/play.pid
 ```
 
 Please see the sbt-native-packager [page on Play](https://sbt-native-packager.readthedocs.io/en/stable/recipes/play.html) for more details.
-
-To prevent Play from creating a PID just set the property to `/dev/null`:
-
-```bash
--Dpidfile.path=/dev/null
-```
 
 For a full list of replacements take a closer look at the [customize java server documentation](https://sbt-native-packager.readthedocs.io/en/stable/archetypes/java_server/customize.html) and [customize java app documentation](https://sbt-native-packager.readthedocs.io/en/stable/archetypes/java_app/customize.html).
 
