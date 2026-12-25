@@ -2,7 +2,7 @@
 
 //#pekko-update
 // The newer Pekko version you want to use.
-val pekkoVersion = "2.0.0"
+val pekkoVersion = "2.1.0"
 
 // Pekko dependencies used by Play
 libraryDependencies ++= Seq(
