@@ -8,7 +8,7 @@ import playbuildinfo.BuildInfo
 import Keys._
 
 object Dependencies {
-  val pekkoVersion: String = sys.props.getOrElse("pekko.version", "2.0.0")
+  val pekkoVersion: String = sys.props.getOrElse("pekko.version", "2.1.0")
   val pekkoHttpVersion     = sys.props.getOrElse("pekko.http.version", "2.0.1")
 
   val playJsonVersion = "3.1.0-M10+153-3db187aa-SNAPSHOT"
