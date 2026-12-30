@@ -2,7 +2,7 @@
 
 # Play 3.1 Migration Guide
 
-TBD
+This is a guide for migrating from Play 3.0 to Play 3.1. If you need to migrate from an earlier version of Play, you must first follow the [[Play 3.0 Migration Guide|Migration30]].
 
 ## How to migrate
 
@@ -10,7 +10,14 @@ Before starting `sbt`, make sure to make the following upgrades.
 
 ### Play upgrade
 
-TBD
+Update the Play version number in `project/plugins.sbt`:
+
+```scala
+addSbtPlugin("org.playframework" % "sbt-plugin" % "3.1.x")
+```
+
+Where the "x" in `3.1.x` is the minor version of Play you want to use, for instance `3.1.0`.
+Check the release notes for Play's minor version [releases](https://github.com/playframework/playframework/releases).
 
 ### sbt upgrade
 
@@ -26,7 +33,9 @@ With some older sbt versions, `~run` started from an sbt client (`sbt --client`,
 
 ### Minimum required Java and sbt version
 
-TBD
+Play 3.1 dropped Java 11 support and requires at least Java 17. Play is also tested with Java 21 and Java 25.
+
+The minimum required sbt version is 2.1.3 on the 2.x line and 1.13.2 on the 1.x line, see [[sbt upgrade|Migration31#sbt-upgrade]].
 
 ### Play upgraded to Pekko 2 and Pekko HTTP 2
 
