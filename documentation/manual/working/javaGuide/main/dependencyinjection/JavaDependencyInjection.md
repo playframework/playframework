@@ -52,10 +52,6 @@ Guice is able to automatically instantiate any class with an `@Inject` on its co
 
 Play's routes compiler generates a router class that declares your controllers as dependencies in the constructor. This allows your controllers to be injected into the router.
 
-To enable the injected routes generator specifically, add the following to your build settings in `build.sbt`:
-
-@[content](code/injected.sbt)
-
 Prefixing the controller name with an `@` symbol takes on a special meaning: instead of the controller being injected directly, a `Provider` of the controller will be injected.  This allows, for example, prototype controllers, as well as an option for breaking cyclic dependencies.
 
 ## Component lifecycle
