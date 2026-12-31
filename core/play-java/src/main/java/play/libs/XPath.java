@@ -141,10 +141,14 @@ public class XPath {
   }
 
   /**
+   * Evaluates an XPath expression with namespace bindings. For example, {@code //p:name} searches
+   * the entire document, while {@code .//p:name} searches descendants of the supplied element.
+   *
    * @param path the XPath to execute
-   * @param node the node, node-set or Context object for evaluation. This value can be null.
+   * @param node the context node for the expression
    * @param namespaces the XML namespaces map
-   * @return the text of a node, or the value of an attribute
+   * @return the result as a string. For a node-set, this is the string value of the first node in
+   *     document order, or an empty string if no nodes match
    */
   public static String selectText(String path, Object node, Map<String, String> namespaces) {
     try {
@@ -164,9 +168,13 @@ public class XPath {
   }
 
   /**
+   * Evaluates an XPath expression as a string. A leading {@code //} starts at the document root
+   * even when the context node is an element. Use {@code .//name} to search its descendants.
+   *
    * @param path the XPath to execute
-   * @param node the node, node-set or Context object for evaluation. This value can be null.
-   * @return the text of a node, or the value of an attribute
+   * @param node the context node for the expression
+   * @return the result as a string. For a node-set, this is the string value of the first node in
+   *     document order, or an empty string if no nodes match
    */
   public static String selectText(String path, Object node) {
     return selectText(path, node, null);

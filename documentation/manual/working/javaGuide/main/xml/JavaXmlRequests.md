@@ -36,6 +36,14 @@ Content-Length: 15
 Hello Guillaume
 ```
 
+### Selecting text within an element
+
+When you pass an element to [`XPath.selectText`](api/java/play/libs/XPath.html), a path starting with `//` still searches from the document root. Use `.//name` to search only the descendants of that element, or `./name` to select only its direct children.
+
+@[xpath-context](code/javaguide/xml/JavaXmlRequests.java)
+
+If several nodes match, `selectText` returns the string value of the first one in document order. If no nodes match, it returns an empty string.
+
 ## Serving an XML response
 
 In our previous example, we handled an XML request, but replied with a `text/plain` response. Let’s change it to send back a valid XML HTTP response:
