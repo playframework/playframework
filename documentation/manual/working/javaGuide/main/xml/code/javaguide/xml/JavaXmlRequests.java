@@ -76,10 +76,12 @@ public class JavaXmlRequests extends Controller {
     } else {
       String name = XPath.selectText("//name", dom);
       if (name.isEmpty()) {
-        return badRequest("<message \"status\"=\"KO\">Missing parameter [name]</message>")
-            .as("application/xml");
+        return badRequest("<message status=\"KO\">Missing parameter [name]</message>")
+            .as("application/xml; charset=utf-8");
       } else {
-        return ok("<message \"status\"=\"OK\">Hello " + name + "</message>").as("application/xml");
+        String escapedName = play.twirl.api.XmlFormat.escape(name).body();
+        return ok("<message status=\"OK\">Hello " + escapedName + "</message>")
+            .as("application/xml; charset=utf-8");
       }
     }
   }
