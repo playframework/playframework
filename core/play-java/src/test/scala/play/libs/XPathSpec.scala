@@ -36,6 +36,12 @@ class XPathSpec extends Specification {
       text must_== "hey"
     }
 
+    "search only the supplied element for a relative path" in {
+      val element = XPath.selectNode("/foo/bizz[1]", xmlWithoutNamespace)
+      XPath.selectText("//baz", element) must_== "hey"
+      XPath.selectText(".//baz", element) must_== ""
+    }
+
     "find node with namespace" in {
       val node = XPath.selectNode(
         "//x:baz",
