@@ -13,6 +13,8 @@ import play.libs.F;
 
 // #streams-imports
 import org.apache.pekko.stream.javadsl.*;
+
+import java.time.Duration;
 // #streams-imports
 
 import play.mvc.Controller;
@@ -141,6 +143,19 @@ public class JavaWebSockets {
           });
     }
     // #streams1
+  }
+
+  public static class TickController extends Controller {
+    // #streams-coupled
+    public WebSocket ticks() {
+      return WebSocket.Text.accept(
+          request -> {
+            Duration interval = Duration.ofSeconds(1);
+            Source<String, ?> out = Source.tick(interval, interval, "tick");
+            return Flow.fromSinkAndSourceCoupled(Sink.ignore(), out);
+          });
+    }
+    // #streams-coupled
   }
 
   public static class Controller2 extends Controller {

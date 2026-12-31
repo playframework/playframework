@@ -82,7 +82,13 @@ Now you can use it like so.
 
 A `WebSocket` has access to the request headers (from the HTTP request that initiates the WebSocket connection), allowing you to retrieve standard headers and session data. However, it doesn't have access to a request body, nor to the HTTP response.
 
-It this example we are creating a simple sink that prints each message to console. To send messages, we create a simple source that will send a single **Hello!** message.  We also need to concatenate a source that will never send anything, otherwise our single source will terminate the flow, and thus the connection.
+The sink prints each incoming message. The source sends **Hello!** once, then `Source.maybe()` keeps the output open. `Flow.fromSinkAndSource` keeps the sink and source independent, so completing the incoming stream does not by itself cancel the outgoing source.
+
+Use `Flow.fromSinkAndSourceCoupled` when both streams should end together. For example, this WebSocket ignores incoming messages and sends a tick every second.
+
+@[streams-coupled](code/javaguide/async/JavaWebSockets.java)
+
+When the incoming stream completes, Pekko cancels the tick source. If you use a finite outgoing source that completes first, Pekko cancels the incoming stream.
 
 > **Tip:** You can test WebSockets on <https://www.websocket.org/echo.html>. Just set the location to `ws://localhost:9000`.
 

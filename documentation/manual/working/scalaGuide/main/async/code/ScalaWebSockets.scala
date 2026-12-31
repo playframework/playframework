@@ -151,6 +151,15 @@ class ScalaWebSockets extends PlaySpecification {
         }
       }
 
+      "stop sending ticks when the incoming stream completes" in new WithApplication() {
+        override def running() = {
+          val controller = app.injector.instanceOf[Controller6]
+          await(controller.ticks(FakeRequest())) must beRight.which { flow =>
+            await(Source.empty[Message].via(flow).runWith(Sink.ignore)) must_== org.apache.pekko.Done
+          }
+        }
+      }
+
       "iteratee2" in new WithApplication() {
         override def running() = {
           val controller = app.injector.instanceOf[Controller7]
@@ -337,6 +346,15 @@ class Controller6 {
     Flow.fromSinkAndSource(in, out)
   }
   // #streams1
+
+  // #streams-coupled
+  import scala.concurrent.duration._
+
+  def ticks = WebSocket.accept[String, String] { _ =>
+    val out = Source.tick(1.second, 1.second, "tick")
+    Flow.fromSinkAndSourceCoupled(Sink.ignore, out)
+  }
+  // #streams-coupled
 }
 
 class Controller7 {
