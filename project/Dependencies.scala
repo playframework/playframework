@@ -11,8 +11,7 @@ object Dependencies {
   val pekkoVersion: String = sys.props.getOrElse("pekko.version", "2.0.0")
   val pekkoHttpVersion     = sys.props.getOrElse("pekko.http.version", "2.0.1")
 
-  val playJsonVersion = "3.1.0-M10+153-3db187aa-SNAPSHOT"
-
+  val playJsonVersion = "3.1.0-M10+168-84d8070b-SNAPSHOT"
   val logback = "ch.qos.logback" % "logback-classic" % "1.6.10"
 
   val specs2Version = "4.23.0"
@@ -29,20 +28,15 @@ object Dependencies {
     "org.scalacheck" %% "scalacheck"        % "1.20.0"      % Test
   )
 
-  val jacksonVersion  = "2.23.1"
-  val jacksonDatabind = Seq("com.fasterxml.jackson.core" % "jackson-databind" % jacksonVersion)
-  val jacksons        = Seq(
-    "com.fasterxml.jackson.core"     % "jackson-core",
-    "com.fasterxml.jackson.datatype" % "jackson-datatype-jdk8",
-    "com.fasterxml.jackson.datatype" % "jackson-datatype-jsr310"
-  ).map(_ % jacksonVersion) ++ jacksonDatabind
-  // Overrides additional jackson deps pulled in by pekko-serialization-jackson
-  // Play uses a newer version of Jackson than Pekko
-  val pekkoSerializationJacksonOverrides = Seq(
-    "com.fasterxml.jackson.dataformat" % "jackson-dataformat-cbor",
-    "com.fasterxml.jackson.module"     % "jackson-module-parameter-names",
-    "com.fasterxml.jackson.module"    %% "jackson-module-scala",
-  ).map(_ % jacksonVersion)
+  // Jackson 3 (tools.jackson), must not be older than the version play-json depends on
+  val jacksonVersion  = "3.3.1"
+  val jacksonDatabind = Seq("tools.jackson.core" % "jackson-databind" % jacksonVersion)
+  val jacksons = Seq(
+    "tools.jackson.core" % "jackson-core"
+  ).map(_ % jacksonVersion) ++ jacksonDatabind ++ Seq(
+    "tools.jackson.module" %% "jackson-module-scala" % jacksonVersion
+  )
+  val pekkoSerializationJackson3 = "org.apache.pekko" %% "pekko-serialization-jackson3" % pekkoVersion
 
   val playJson = "org.playframework" %% "play-json" % playJsonVersion
 
@@ -71,9 +65,8 @@ object Dependencies {
   val jjwts       = Seq(
     "io.jsonwebtoken" % "jjwt-api",
     "io.jsonwebtoken" % "jjwt-impl"
-  ).map(_ % jjwtVersion) ++ Seq(
-    ("io.jsonwebtoken" % "jjwt-jackson" % jjwtVersion).excludeAll(ExclusionRule("com.fasterxml.jackson.core"))
-  )
+  ).map(_ % jjwtVersion)
+  // jjwt-jackson is not used: it only supports Jackson 2, see play.core.jjwt
 
   val jdbcDeps = Seq(
     "com.zaxxer"         % "HikariCP"  % "7.1.0",
@@ -140,12 +133,12 @@ object Dependencies {
 
   def runtime(scalaVersion: String) =
     slf4j ++
-      Seq("pekko-actor", "pekko-actor-typed", "pekko-slf4j", "pekko-serialization-jackson")
+      Seq("pekko-actor", "pekko-actor-typed", "pekko-slf4j")
         .map("org.apache.pekko" %% _ % pekkoVersion) ++
       Seq("pekko-testkit", "pekko-actor-testkit-typed")
         .map("org.apache.pekko" %% _ % pekkoVersion % Test) ++
       jacksons ++
-      pekkoSerializationJacksonOverrides ++
+      Seq(pekkoSerializationJackson3) ++
       jjwts ++
       Seq(
         playJson,
@@ -287,7 +280,7 @@ object Dependencies {
     "com.github.ben-manes.caffeine" % "jcache"   % caffeineVersion
   ) ++ jcacheApi ++ Seq(assertj % Test)
 
-  val playWsStandaloneVersion = "3.1.0-M14+98-7d23d5b1-SNAPSHOT"
+  val playWsStandaloneVersion = "3.1.0-M14+164-4015441f+20270101-1424-SNAPSHOT"
   val playWsDeps              = Seq(
     "org.playframework" %% "play-ws-standalone"      % playWsStandaloneVersion,
     "org.playframework" %% "play-ws-standalone-xml"  % playWsStandaloneVersion,

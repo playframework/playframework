@@ -4,10 +4,14 @@
 
 package play.api.mvc
 
+import java.nio.charset.StandardCharsets
 import java.time.Instant
 import java.time.ZoneId
+import java.util.Base64
+import java.util.Date
 
 import scala.concurrent.duration._
+import scala.jdk.CollectionConverters._
 import scala.language.postfixOps
 
 import org.specs2.mutable._
@@ -233,6 +237,33 @@ class CookiesSpec extends Specification {
     override val clock                                = java.time.Clock.fixed(Instant.ofEpochMilli(0), ZoneId.of("UTC"))
   }
 
+  private def jwtFormatter(config: JWTConfiguration = JWTConfiguration()) = {
+    val base = new TestJWTCookieDataCodec()
+    new JWTCookieDataCodec.JWTFormatter(base.secretConfiguration, config, base.clock)
+  }
+
+  private def jwtPart(jwt: String, index: Int): String =
+    new String(Base64.getUrlDecoder.decode(jwt.split('.')(index)), StandardCharsets.UTF_8)
+
+  private def jwtPayload(jwt: String): String = jwtPart(jwt, 1)
+
+  /** Builds a validly signed token around an arbitrary JSON payload. */
+  private def signJwt(json: String): String = {
+    import javax.crypto.spec.SecretKeySpec
+    val enc    = Base64.getUrlEncoder.withoutPadding()
+    val header = enc.encodeToString("""{"alg":"HS256"}""".getBytes(StandardCharsets.UTF_8))
+    val body   = enc.encodeToString(json.getBytes(StandardCharsets.UTF_8))
+    val mac    = javax.crypto.Mac.getInstance("HmacSHA256")
+    mac.init(
+      new SecretKeySpec(
+        new TestJWTCookieDataCodec().secretConfiguration.secret.getBytes(StandardCharsets.UTF_8),
+        "HmacSHA256"
+      )
+    )
+    val signature = enc.encodeToString(mac.doFinal(s"$header.$body".getBytes(StandardCharsets.US_ASCII)))
+    s"$header.$body.$signature"
+  }
+
   "trait JWTCookieData" should {
     val codec = new TestJWTCookieDataCodec()
 
@@ -332,6 +363,96 @@ class CookiesSpec extends Specification {
 
       val newJwt = newCodec.encode(Map("hello" -> "world"))
       oldCodec.decode(newJwt) must contain("hello" -> "world")
+    }
+
+    "round trip data with special and non ASCII characters" in {
+      val data = Map("k\"ey" -> "a\"b\\c/d\ne\tf<g>&h'", "ünï" -> "héllo €😀", "empty" -> "")
+      codec.decode(codec.encode(data)) must beEqualTo(data)
+    }
+
+    "decode non string values of the data claim to strings" in {
+      val jwt = signJwt("""{"data":{"int":1,"double":1.5,"bool":true,"list":["x",1],"obj":{"k":"v"}}}""")
+      codec.decode(jwt) must beEqualTo(
+        Map("int" -> "1", "double" -> "1.5", "bool" -> "true", "list" -> "[x, 1]", "obj" -> "{k=v}")
+      )
+    }
+
+    "return an empty map when the data claim is missing" in {
+      codec.decode(signJwt("""{"other":{"a":"b"}}""")) must beEmpty
+    }
+
+    "return an empty map when the data claim is not an object" in {
+      codec.decode(signJwt("""{"data":"a"}""")) must beEmpty
+    }
+  }
+
+  "JWTFormatter#format" should {
+    "write the header with only the algorithm" in {
+      jwtPart(jwtFormatter().format(Map("a" -> "b")), 0) must beEqualTo("""{"alg":"HS256"}""")
+    }
+
+    "write BMP non ASCII characters as is and supplementary characters as surrogate pair escapes" in {
+      val jwt = jwtFormatter().format(Map("data" -> Map("name" -> "héllo €😀").asJava))
+      jwtPayload(jwt) must beEqualTo("{\"data\":{\"name\":\"héllo €\\uD83D\\uDE00\"},\"nbf\":0,\"iat\":0}")
+    }
+
+    "write numbers, booleans, collections and dates as plain JSON" in {
+      val list = java.util.Arrays.asList[AnyRef]("x", Int.box(1))
+      val jwt  = jwtFormatter().format(
+        scala.collection.immutable.ListMap[String, AnyRef](
+          "int"    -> Int.box(1),
+          "long"   -> Long.box(12345678901L),
+          "double" -> Double.box(1.5),
+          "bool"   -> Boolean.box(true),
+          "list"   -> list,
+          "date"   -> new Date(1500000000123L),
+          "empty"  -> new java.util.HashMap[String, AnyRef]()
+        )
+      )
+      jwtPayload(jwt) must beEqualTo(
+        """{"int":1,"long":12345678901,"double":1.5,"bool":true,"list":["x",1],"date":1500000000123,"empty":{},"nbf":0,"iat":0}"""
+      )
+    }
+
+    "write expiration, not before and issued at as seconds since epoch" in {
+      val jwt = jwtFormatter(JWTConfiguration(expiresAfter = Some(5.seconds))).format(Map("a" -> "b"))
+      jwtPayload(jwt) must beEqualTo("""{"a":"b","exp":5,"nbf":0,"iat":0}""")
+    }
+  }
+
+  "JWTFormatter#parse" should {
+    "return claims with the expected Java types" in {
+      val jwt = signJwt(
+        """{"str":"s","int":1,"long":12345678901,"big":123456789012345678901234567890,"double":1.5,"bool":true,"null":null,"list":["x",1],"obj":{"k":"v"}}"""
+      )
+      val claims = jwtFormatter().parse(jwt)
+      claims("str") must beEqualTo("s")
+      claims("int") must beEqualTo(Int.box(1))
+      claims("long") must beEqualTo(Long.box(12345678901L))
+      claims("big") must beEqualTo(new java.math.BigInteger("123456789012345678901234567890"))
+      claims("double") must beEqualTo(Double.box(1.5))
+      claims("bool") must beEqualTo(Boolean.box(true))
+      claims.get("null") must beSome(null: AnyRef).or(beNone)
+      claims("list") must beEqualTo(java.util.Arrays.asList[AnyRef]("x", Int.box(1)))
+      claims("obj") must beEqualTo(java.util.Map.of("k", "v"))
+    }
+
+    "read non ASCII characters" in {
+      val jwt = signJwt("""{"data":{"name":"héllo €😀"}}""")
+      jwtFormatter().parse(jwt)("data") must beEqualTo(java.util.Map.of("name", "héllo €😀"))
+    }
+
+    "ignore unknown claims" in {
+      val jwt = signJwt("""{"data":{"a":"b"},"unknown":{"x":[1,2,3]}}""")
+      jwtFormatter().parse(jwt).keySet must contain(allOf("data", "unknown"))
+    }
+
+    "reject a payload that is not a JSON object" in {
+      jwtFormatter().parse(signJwt("""["a","b"]""")) must throwA[Exception]
+    }
+
+    "reject an invalid JSON payload" in {
+      jwtFormatter().parse(signJwt("""{"data":""")) must throwA[Exception]
     }
   }
 

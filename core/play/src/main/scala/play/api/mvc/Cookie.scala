@@ -16,9 +16,6 @@ import scala.collection.immutable.ListMap
 import scala.util.control.NonFatal
 import scala.util.Try
 
-import com.fasterxml.jackson.databind.ObjectMapper
-import io.jsonwebtoken.jackson.io.JacksonDeserializer
-import io.jsonwebtoken.jackson.io.JacksonSerializer
 import io.jsonwebtoken.Jwts
 import jakarta.inject.Inject
 import play.api._
@@ -29,8 +26,13 @@ import play.api.libs.crypto.CookieSigner
 import play.api.libs.crypto.CookieSignerProvider
 import play.api.mvc.Cookie.SameSite
 import play.api.MarkerContexts.SecurityMarkerContext
+import play.core.jjwt.JacksonDeserializer
+import play.core.jjwt.JacksonSerializer
 import play.libs.Scala
 import play.mvc.Http.{ Cookie => JCookie }
+import tools.jackson.core.json.JsonWriteFeature
+import tools.jackson.databind.json.JsonMapper
+import tools.jackson.databind.ObjectMapper
 
 /**
  * An HTTP cookie.
@@ -716,7 +718,14 @@ trait JWTCookieDataCodec extends CookieDataCodec {
 
 object JWTCookieDataCodec {
 
-  private val objectMapper: ObjectMapper = new ObjectMapper()
+  // Jackson 3 changed several defaults compared to Jackson 2.
+  // This restores the Jackson 2 ones so the content of the JWT cookies written by previous Play versions stays exactly the same (and can still be read).
+  // Tests in CookieSpec verify that.
+  private val objectMapper: ObjectMapper = JsonMapper
+    .builder()
+    .configureForJackson2()
+    .disable(JsonWriteFeature.COMBINE_UNICODE_SURROGATES_IN_UTF8)
+    .build()
 
   /**
    * Maps to and from JWT claims.  This class is more basic than the JWT
