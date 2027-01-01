@@ -36,12 +36,6 @@ object Dependencies {
   ).map(_ % jacksonVersion) ++ jacksonDatabind ++ Seq(
     "tools.jackson.module" %% "jackson-module-scala" % jacksonVersion
   )
-  // Jackson 2 is still needed by jjwt-jackson (no Jackson 3 support yet)
-  val jackson2Version = "2.23.0"
-  val jackson2s = Seq(
-    "com.fasterxml.jackson.core" % "jackson-core",
-    "com.fasterxml.jackson.core" % "jackson-databind"
-  ).map(_ % jackson2Version)
   val pekkoSerializationJackson3 = "org.apache.pekko" %% "pekko-serialization-jackson3" % pekkoVersion
 
   val playJson = "org.playframework" %% "play-json" % playJsonVersion
@@ -71,9 +65,8 @@ object Dependencies {
   val jjwts       = Seq(
     "io.jsonwebtoken" % "jjwt-api",
     "io.jsonwebtoken" % "jjwt-impl"
-  ).map(_ % jjwtVersion) ++ Seq(
-    ("io.jsonwebtoken" % "jjwt-jackson" % jjwtVersion).excludeAll(ExclusionRule("com.fasterxml.jackson.core"))
-  ) // Jackson 2 deps are provided explicitly, see `jackson2s`
+  ).map(_ % jjwtVersion)
+  // jjwt-jackson is not used: it only supports Jackson 2, see play.core.jjwt
 
   val jdbcDeps = Seq(
     "com.zaxxer"         % "HikariCP"  % "7.1.0",
@@ -145,7 +138,6 @@ object Dependencies {
       Seq("pekko-testkit", "pekko-actor-testkit-typed")
         .map("org.apache.pekko" %% _ % pekkoVersion % Test) ++
       jacksons ++
-      jackson2s ++
       Seq(pekkoSerializationJackson3) ++
       jjwts ++
       Seq(
